@@ -1,0 +1,117 @@
+# TikTok glyph names (space-separated)	Material Symbols	Font Awesome Free	Solar
+chevron_left_ltr chevron_left_slim_ltr chevron_left_offset_ltr chevron_left_small_ltr chevron_left_thin_ltr chevron_left_slim_thin_ltr	chevron-left	chevron-left	alt-arrow-left
+chevron_right_ltr chevron_right_slim_ltr chevron_right_offset_ltr chevron_right_small_ltr chevron_right_thin_ltr chevron_right_slim_thin_ltr	chevron-right	chevron-right	alt-arrow-right
+chevron_up chevron_up_small chevron_up_thin	keyboard-arrow-up	chevron-up	alt-arrow-up
+chevron_down chevron_down_small chevron_down_thin	keyboard-arrow-down	chevron-down	alt-arrow-down
+arrow_left_ltr	arrow-back	arrow-left	arrow-left
+arrow_right_ltr	arrow-forward	arrow-right	arrow-right
+arrow_down	arrow-downward	arrow-down	arrow-down
+arrow_up arrow_up_bold	arrow-upward	arrow-up	arrow-up
+arrow_up_right_in_rec_ltr	open-in-new	up-right-from-square	square-arrow-right-up
+ellipsis_horizontal	more-horiz	ellipsis	menu-dots
+ellipsis_vertical	more-vert	ellipsis-vertical	menu-dots-vertical
+plus	add	plus	add
+minus	remove	minus	minus
+tick	check	check	check
+tick_circle	check-circle	circle-check	check-circle
+plus_circle	add-circle	circle-plus	add-circle
+minus_circle	do-not-disturb-on	circle-minus	minus-circle
+x_mark_circle	cancel	circle-xmark	close-circle
+arrow_down_to_line arrow_down_to_line_small arrow_down_to_line_bold download	download	download	download-minimalistic
+arrow_up_to_line upload	upload	upload	upload-minimalistic
+arrow_clockwise	rotate-right	rotate-right	rotate-clockwise
+arrow_counter_clockwise	rotate-left	rotate-left	rotate-anticlockwise
+arrow_turn_up_left	reply	reply	reply
+doc_on_doc	content-copy	copy	copy
+trash_bin	delete	trash-can	trash-bin-minimalistic
+pen pencil	edit	pen	pen
+pen_on_paper pen_on_doc pen_on_form	edit-square	pen-to-square	pen-new-square
+link	link	link	link
+pin	keep	thumbtack	pin
+pin_slash	keep-off	thumbtack-slash	pin-off
+flag flag_flat	flag	flag	flag
+qr_code	qr-code	qrcode	qr-code
+scan	qr-code-scanner	expand	scanner
+calendar	calendar-month	calendar-days	calendar
+clock	schedule	clock	clock-circle
+gear	settings	gear	settings
+shield	shield	shield-halved	shield
+shield_tick	verified-user	shield-halved	shield-check
+unlock lock_slash	lock-open	lock-open	lock-unlocked
+globe	public	globe	global
+languages	translate	language	translation
+accessibility	accessibility-new	universal-access	accessibility
+moon	dark-mode	moon	moon
+sun	light-mode	sun	sun
+bell	notifications	bell	bell
+bell_slash	notifications-off	bell-slash	bell-off
+bell_activation	notifications-active	bell	bell-ring
+eye_slash	visibility-off	eye-slash	eye-closed
+person person_bold	person	user	user
+person_circle	account-circle	circle-user	user-circle
+two_person two_person_large	group	user-group	users-group-two-rounded
+two_person_plus	group-add	user-plus	user-plus-rounded
+person_tick	person-check	user-check	user-check
+person_minus	person-remove	user-minus	user-minus
+person_x person_x_mark	person-cancel	user-xmark	user-x
+bag shopping_bag tab_shop tab_bottom_shop	shopping-bag	bag-shopping	bag
+shopping_cart	shopping-cart	cart-shopping	cart
+star	star	star	star
+gift	featured-seasonal-and-gifts	gift	gift
+envelope	mail	envelope	letter
+message messages chat_ltr	chat-bubble	comment	chat-round
+chat_plus	add-comment	comment-medical	chat-round-plus
+paperplane paperplane_rounded paperplane_tiny	send	paper-plane	plane
+at	alternate-email	at	mention-circle
+number tab_discover_hash	tag	hashtag	hashtag
+emoji	sentiment-satisfied	face-smile	smile-circle
+sticker sticker_round	sticky-note-2	note-sticky	sticker-smile-circle
+paperclip paper_clip attachment	attach-file	paperclip	paperclip
+microphone	mic	microphone	microphone-2
+microphone_slash	mic-off	microphone-slash	microphone-2-off
+headphone	headphones	headphones	headphones-round
+speaker_2_ltr	volume-up	volume-high	volume-loud
+speaker_1_ltr	volume-down	volume-low	volume-small
+speaker_x_mark_ltr speaker_2_slash_ltr	volume-off	volume-xmark	volume-cross
+music music_note music_note_s music_note_single	music-note	music	music-note
+play play_small play_bold	play-arrow	play	play
+pause pause_fill1	pause	pause	pause
+play_circle	play-circle	circle-play	play-circle
+pause_circle	pause-circle	circle-pause	pause-circle
+play_next	skip-next	forward-step	skip-next
+play_previous	skip-previous	backward-step	skip-previous
+play_random shuffle	shuffle	shuffle	shuffle
+play_repeat play_loop	repeat	repeat	repeat
+repeat_1	repeat-one	repeat	repeat-one
+speed play_speed	speed	gauge-high	speedometer-max
+closed_caption closed_captions	closed-caption	closed-captioning	subtitles
+camera	photo-camera	camera	camera
+flip_camera camera_flip_camera camera_clockwise	cameraswitch	camera-rotate	camera-rotate
+flash camera_flash	flash-on	bolt	bolt
+camera_timer	timer	stopwatch	stopwatch
+video	videocam	video	videocamera
+video_slash	videocam-off	video-slash	videocamera-off
+image image_square image_square_mountain	image	image	gallery
+image_stack	photo-library	images	gallery-wide
+crop	crop	crop-simple	crop
+scissors	content-cut	scissors	scissors
+layer layers	layers	layer-group	layers
+filter camera_filter	filter-alt	filter	filter
+adjust	tune	sliders	tuning-2
+text_latin text_latin_thin	title	font	text-format
+brush draw	draw	paintbrush	paint-brush
+eraser	ink-eraser	eraser	eraser
+effect magic	wand-shine	wand-magic-sparkles	magic-wand
+sparkling	auto-awesome	wand-sparkles	stars
+folder	folder	folder	folder
+archive	archive	box-archive	archive
+document doc_text_ltr	description	file-lines	document-text
+book	menu-book	book-open	book
+arrow_expand	fullscreen	expand	full-screen
+arrow_collapse	fullscreen-exit	compress	quit-full-screen
+waveform	graphic-eq	wave-square	soundwave
+map	map	map	map
+ticket	confirmation-number	ticket	ticket
+cloud tab_cloud	cloud	cloud	cloud
+keyboard	keyboard	keyboard	keyboard
+store	storefront	store	shop

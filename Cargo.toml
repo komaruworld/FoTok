@@ -1,0 +1,32 @@
+[package]
+name = "fotok"
+version = "0.1.0"
+authors = ["komaruworld", "FoTok contributors"]
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Open test harness for region-signal overrides in owned Android apps."
+
+[features]
+default = ["cli"]
+cli = ["dep:anyhow", "dep:clap", "dep:zip", "dep:regex", "dep:memchr", "dep:sha1", "dep:tempfile"]
+
+[dependencies]
+anyhow = { version = "1.0", optional = true }
+clap = { version = "4.5", features = ["derive"], optional = true }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+zip = { version = "2.2", default-features = false, features = ["deflate"], optional = true }
+jni = "0.21"
+regex = { version = "1.12.4", optional = true }
+memchr = { version = "2", optional = true }
+sha1 = { version = "0.10", optional = true }
+tempfile = { version = "3", optional = true }
+
+[[bin]]
+name = "fotok"
+path = "src/bin/fotok/main.rs"
+required-features = ["cli"]
+
+[lib]
+name = "fotok"
+crate-type = ["rlib", "cdylib"]

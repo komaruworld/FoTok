@@ -1,0 +1,120 @@
+stages:
+  - build
+
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+    on_job_failure: all
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+variables:
+  APKEEP_CHECK_UPDATE: "0"
+  APKEEP_VERSION: "1.0.0"
+  ANDROID_BUILD_TOOLS_VERSION: "35.0.0"
+  ANDROID_CMDLINE_TOOLS_VERSION: "11076708"
+  ANDROID_NDK_VERSION: "27.2.12479018"
+  ANDROID_PLATFORM_VERSION: "android-35"
+  BUILD_LOW_PRIORITY: "0"
+  CARGO_BUILD_JOBS: "2"
+  CARGO_HOME: "${CI_PROJECT_DIR}/.cargo"
+  CARGO_TERM_COLOR: "always"
+  OUT_XAPK: "work/output/fotok-${CI_COMMIT_SHORT_SHA}.xapk"
+  SIGN_V1_ENABLED: "0"
+  CI_CURL_RETRIES: "5"
+  CI_CURL_RETRY_DELAY: "5"
+  CI_CURL_SPEED_LIMIT: "1024"
+  CI_CURL_SPEED_TIME: "60"
+
+build:xapk:
+  stage: build
+  image: rust:1.96-bookworm
+  interruptible: true
+  resource_group: "xapk-${CI_COMMIT_REF_SLUG}"
+  timeout: 90m
+  cache:
+    - key:
+        files:
+          - Cargo.lock
+      policy: pull-push
+      paths:
+        - .cargo/registry
+        - .cargo/git
+        - target
+        - work/cache/xapk-build
+    - key: "android-sdk-${ANDROID_CMDLINE_TOOLS_VERSION}-${ANDROID_BUILD_TOOLS_VERSION}-${ANDROID_NDK_VERSION}-${ANDROID_PLATFORM_VERSION}"
+      policy: pull-push
+      paths:
+        - android-sdk
+    - key: "ci-tools-apkeep-${APKEEP_VERSION}"
+      policy: pull-push
+      paths:
+        - .local/bin
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends curl ca-certificates unzip zip default-jre-headless file pkg-config libssl-dev jq
+    - export PATH="$CARGO_HOME/bin:$PATH"
+    - export ANDROID_HOME="$CI_PROJECT_DIR/android-sdk"
+    - export ANDROID_SDK_ROOT="$ANDROID_HOME"
+    - |
+      ci_download() {
+        local output_file="$1"
+        local source_url="$2"
+
+        curl \
+          --connect-timeout 30 \
+          --fail \
+          --location \
+          --output "$output_file" \
+          --retry "$CI_CURL_RETRIES" \
+          --retry-all-errors \
+          --retry-delay "$CI_CURL_RETRY_DELAY" \
+          --show-error \
+          --speed-limit "$CI_CURL_SPEED_LIMIT" \
+          --speed-time "$CI_CURL_SPEED_TIME" \
+          "$source_url"
+        test -s "$output_file"
+      }
+    - |
+      if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
+        ci_download /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip"
+        mkdir -p "$ANDROID_HOME/cmdline-tools"
+        rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+        unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+        mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+      fi
+    - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION:$PATH"
+    - set +o pipefail; yes | sdkmanager --licenses >/dev/null; set -o pipefail
+    - sdkmanager "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;${ANDROID_NDK_VERSION}" "platform-tools" "platforms;${ANDROID_PLATFORM_VERSION}"
+    - export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+    - rustup target add aarch64-linux-android
+    - mkdir -p "$CI_PROJECT_DIR/.local/bin"
+    - |
+      if [[ ! -x "$CI_PROJECT_DIR/.local/bin/apkeep" ]]; then
+        ci_download "$CI_PROJECT_DIR/.local/bin/apkeep" "https://github.com/EFForg/apkeep/releases/download/${APKEEP_VERSION}/apkeep-x86_64-unknown-linux-gnu"
+        chmod +x "$CI_PROJECT_DIR/.local/bin/apkeep"
+      fi
+    - export PATH="$CI_PROJECT_DIR/.local/bin:$PATH"
+    - apkeep --version
+  script:
+    - mkdir -p work/ci-input work/output
+    - |
+      if [[ -n "${INPUT_XAPK_URL:-}" ]]; then
+        ci_download work/ci-input/source.xapk "$INPUT_XAPK_URL"
+        BUILD_INPUT_ARGS=(--input-xapk work/ci-input/source.xapk)
+      else
+        echo "INPUT_XAPK_URL is not set; build.sh will use cached apkeep binary."
+        BUILD_INPUT_ARGS=()
+      fi
+      cargo run --release -- build --dev-cache --out-xapk "$OUT_XAPK" "${BUILD_INPUT_ARGS[@]}"
+    - ls -lh "$OUT_XAPK"
+    - sha256sum "$OUT_XAPK" | tee "${OUT_XAPK}.sha256"
+  artifacts:
+    name: "fotok-xapk-${CI_COMMIT_SHORT_SHA}"
+    access: all
+    expire_in: 3 days
+    when: on_success
+    paths:
+      - work/output/*.xapk
+      - work/output/*.sha256

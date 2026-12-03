@@ -1,0 +1,283 @@
+use super::*;
+
+#[test]
+fn playback_speed_remembers_first_selected_speed_result() {
+    let smali = r#".class public abstract Lcom/ss/android/ugc/aweme/feed/panel/BaseListFragmentPanel;
+.super LX/0Pnz;
+
+.method public onFeedSpeedSelectedEvent(LX/0Hq8;)V
+    .registers 9
+    .annotation runtime LX/1BLq;
+    .end annotation
+
+    invoke-static {v0}, LX/0Hq7;->LIZIZ(Lcom/ss/android/ugc/aweme/feed/model/Aweme;)F
+
+    move-result v1
+
+    invoke-static {v0}, LX/0fmq;->LLLLIILL(Lcom/ss/android/ugc/aweme/feed/model/Aweme;)F
+
+    move-result v0
+
+    mul-float/2addr v1, v0
+
+    return-void
+.end method
+"#;
+
+    let (patched, replacements) =
+        patch_fotok_playback_speed(smali).expect("remember selected playback speed");
+
+    assert_eq!(replacements, 1);
+    let first_result = patched.find("move-result v1").expect("first float result");
+    let remember_hook = patched
+        .find("FoTokPlayback;->rememberPlaybackSpeed(F)V")
+        .expect("remember speed hook");
+    let second_float_call = patched
+        .find("LX/0fmq;->LLLLIILL")
+        .expect("second float call");
+    assert!(first_result < remember_hook);
+    assert!(remember_hook < second_float_call);
+    assert!(patched.contains("invoke-static {v1}, Ldev/fotok/bridge/FoTokPlayback;"));
+
+    let (patched_again, second_replacements) =
+        patch_fotok_playback_speed(&patched).expect("repatch selected playback speed");
+    assert_eq!(second_replacements, 0);
+    assert_eq!(patched_again, patched);
+}
+
+const PLAYBACK_CONTROLLER_SMALI: &str = r#".class public Lcom/ss/android/ugc/aweme/feed/controller/PlayerController;
+.super Lcom/ss/android/ugc/aweme/feed/controller/BaseController;
+
+.method public final onRenderFirstFrame(LX/09dX;)V
+    .registers 5
+    .annotation runtime LX/0Example;
+    .end annotation
+
+    const v0, 0x118c6
+
+    return-void
+.end method
+
+.method public final synthetic onRenderFirstFrame(Ljava/lang/String;LX/09dX;)V
+    .registers 3
+
+    return-void
+.end method
+
+.method public final LJJIJLIJ(F)V
+    .registers 5
+
+    new-instance v2, Ljava/util/HashMap;
+    invoke-direct {v2}, Ljava/util/HashMap;-><init>()V
+    const-string v1, "stage"
+    const-string v0, "speed_begin"
+    invoke-virtual {v2, v1, v0}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+    const-string v1, "action"
+    const-string v0, "click"
+    invoke-virtual {v2, v1, v0}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+    const-string v1, "begin_speed"
+    invoke-static {p1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
+    move-result-object v0
+    invoke-virtual {v2, v1, v0}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+    invoke-static {}, LX/037p;->LJIILIIL()LX/037o;
+    move-result-object v0
+    invoke-interface {v0, v2}, LX/037o;->LJLIIIL(Ljava/util/HashMap;)V
+    invoke-virtual {p0}, Lcom/ss/android/ugc/aweme/feed/controller/PlayerController;->getPlayerManager()LX/037o;
+    move-result-object v0
+    invoke-interface {v0, p1}, LX/037o;->LJJIJLIJ(F)V
+    return-void
+.end method
+"#;
+
+#[test]
+fn playback_speed_restores_speed_before_first_frame_body() {
+    let (patched, replacements) = patch_fotok_playback_speed(PLAYBACK_CONTROLLER_SMALI)
+        .expect("restore playback speed on first frame");
+
+    assert_eq!(replacements, 1);
+    let annotation_end = patched.find(".end annotation").expect("method annotation");
+    let restore_hook = patched
+        .find("# FOTOK_RESTORE_PLAYBACK_SPEED")
+        .expect("restore speed hook");
+    let original_body = patched.find("const v0, 0x118c6").expect("original body");
+    assert!(annotation_end < restore_hook);
+    assert!(restore_hook < original_body);
+    assert!(patched.contains("FoTokPlayback;->getPlaybackSpeed()F"));
+    assert!(patched.contains("invoke-virtual {p0, v0}, Lcom/ss/android/ugc/aweme/feed/controller/PlayerController;->LJJIJLIJ(F)V"));
+    assert!(!patched.contains("PlayerController;->setSpeed(F)V"));
+    assert_eq!(patched.matches("# FOTOK_RESTORE_PLAYBACK_SPEED").count(), 1);
+
+    let (patched_again, second_replacements) =
+        patch_fotok_playback_speed(&patched).expect("repatch restored playback speed");
+    assert_eq!(second_replacements, 0);
+    assert_eq!(patched_again, patched);
+}
+
+#[test]
+fn playback_speed_resolves_renamed_setter_from_its_body() {
+    for name in ["setSpeed", "renamedSpeedSetter"] {
+        let smali = PLAYBACK_CONTROLLER_SMALI.replace("LJJIJLIJ", name);
+        let (patched, replacements) =
+            patch_fotok_playback_speed(&smali).expect("resolve renamed speed setter");
+        assert_eq!(replacements, 1);
+        assert!(patched.contains(&format!("PlayerController;->{name}(F)V")));
+    }
+}
+
+#[test]
+fn playback_speed_rejects_missing_or_ambiguous_setter() {
+    let (callbacks, setter_body) = PLAYBACK_CONTROLLER_SMALI
+        .split_once(".method public final LJJIJLIJ(F)V")
+        .expect("speed setter fixture");
+    let ambiguous =
+        format!("{PLAYBACK_CONTROLLER_SMALI}\n.method public final otherSpeed(F)V{setter_body}");
+    for smali in [callbacks, ambiguous.as_str()] {
+        let error = patch_fotok_playback_speed(smali).expect_err("reject unresolved speed setter");
+        assert!(error.to_string().contains("speed setter"));
+    }
+}
+
+#[test]
+fn playback_speed_rejects_stale_restore_call() {
+    let stale_hook = concat!(
+        "    # FOTOK_RESTORE_PLAYBACK_SPEED\n",
+        "    invoke-static {}, Ldev/fotok/bridge/FoTokPlayback;->getPlaybackSpeed()F\n",
+        "    move-result v0\n",
+        "    invoke-virtual {p0, v0}, Lcom/ss/android/ugc/aweme/feed/controller/PlayerController;->setSpeed(F)V\n",
+        "    const v0, 0x118c6"
+    );
+    let smali = PLAYBACK_CONTROLLER_SMALI.replace("    const v0, 0x118c6", stale_hook);
+    let error = patch_fotok_playback_speed(&smali).expect_err("reject stale restore call");
+    assert!(error.to_string().contains("speed setter"));
+}
+
+#[test]
+fn long_press_speed_lock_patches_tiktok_46_2_3_experiment_results() {
+    let enable_smali = r#".class public final LX/0BZ4;
+.super Ljava/lang/Object;
+
+.method public static constructor <clinit>()V
+    .registers 5
+
+    invoke-static {}, LX/0BSe;->LJIIIZ()LX/0BSe;
+
+    move-result-object v4
+
+    const/16 v3, 0x7c00
+
+    const/4 v2, 0x0
+
+    const-string v1, "long_press_speed_up_enable"
+
+    const/4 v0, 0x1
+
+    invoke-virtual {v4, v3, v1, v0, v2}, LX/0BSe;->LIZJ(ILjava/lang/String;ZZ)Z
+
+    move-result v0
+
+    sput-boolean v0, LX/0BZ4;->LIZ:Z
+
+    return-void
+.end method
+"#;
+    let lock_smali = r#".class public final LX/0BQa;
+.super Ljava/lang/Object;
+
+.method public final invoke()Ljava/lang/Object;
+    .registers 6
+
+    invoke-static {}, LX/0BSe;->LJIIIZ()LX/0BSe;
+
+    move-result-object v4
+
+    const-string v3, "long_press_speed_up_lock"
+
+    const/4 v2, 0x1
+
+    const/16 v1, 0x7c00
+
+    const/4 v0, 0x0
+
+    invoke-virtual {v4, v1, v0, v3, v2}, LX/0BSe;->LJIIJJI(IILjava/lang/String;Z)I
+
+    move-result v0
+
+    invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+"#;
+
+    let (patched_enable, enable_replacements) =
+        patch_fotok_long_press_speed_lock(enable_smali).expect("patch long-press enable gate");
+    let (patched_lock, lock_replacements) =
+        patch_fotok_long_press_speed_lock(lock_smali).expect("patch long-press lock distance");
+
+    assert_eq!(enable_replacements, 1);
+    assert!(patched_enable.contains("# FOTOK_ENABLE_LONG_PRESS_SPEED"));
+    assert!(patched_enable.contains("FoTokPlayback;->overrideLongPressSpeedUpEnabled(Z)Z"));
+    assert_eq!(lock_replacements, 1);
+    assert!(patched_lock.contains("# FOTOK_ENABLE_LONG_PRESS_SPEED_LOCK"));
+    assert!(patched_lock.contains("FoTokPlayback;->overrideLongPressSpeedUpLockDistance(I)I"));
+
+    let (patched_enable_again, second_enable_replacements) =
+        patch_fotok_long_press_speed_lock(&patched_enable).expect("repatch long-press enable gate");
+    let (patched_lock_again, second_lock_replacements) =
+        patch_fotok_long_press_speed_lock(&patched_lock).expect("repatch long-press lock distance");
+    assert_eq!(second_enable_replacements, 0);
+    assert_eq!(second_lock_replacements, 0);
+    assert_eq!(patched_enable_again, patched_enable);
+    assert_eq!(patched_lock_again, patched_lock);
+}
+
+#[test]
+fn long_press_speed_lock_ignores_ab_registry_defaults() {
+    let registry_smali = r#".class public final LX/09JC;
+.super Ljava/lang/Object;
+
+.method public static constructor <clinit>()V
+    .registers 4
+
+    const-string v1, "long_press_speed_up_enable"
+
+    invoke-interface {v0, v1, v2}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    const-string v1, "long_press_speed_up_lock"
+
+    invoke-interface {v0, v1, v2}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    return-void
+.end method
+"#;
+
+    let (patched, replacements) =
+        patch_fotok_long_press_speed_lock(registry_smali).expect("ignore AB registry defaults");
+
+    assert_eq!(replacements, 0);
+    assert_eq!(patched, registry_smali);
+}
+
+#[test]
+fn long_press_speed_lock_rejects_partial_hook() {
+    let smali = r#".class public final LX/0BZ4;
+.super Ljava/lang/Object;
+
+.method public static constructor <clinit>()V
+    .registers 5
+
+    const-string v1, "long_press_speed_up_enable"
+
+    invoke-virtual {v4, v3, v1, v0, v2}, LX/0BSe;->LIZJ(ILjava/lang/String;ZZ)Z
+
+    move-result v0
+
+    # FOTOK_ENABLE_LONG_PRESS_SPEED
+    return-void
+.end method
+"#;
+
+    let error = patch_fotok_long_press_speed_lock(smali).expect_err("reject partial playback hook");
+    assert!(error.to_string().contains("partial or duplicate"));
+}

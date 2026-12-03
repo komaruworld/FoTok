@@ -1,0 +1,4 @@
+[build]
+rustc-wrapper = "scripts/rustc-portable.sh"
+# Include the path-remapping policy in Cargo's dependency fingerprint.
+rustflags = ["--cfg", "fotok_portable_paths"]
