@@ -78,7 +78,7 @@
 .method public static resolve(ILandroid/graphics/drawable/Drawable;)Landroid/graphics/drawable/Drawable;
     .registers 4
 
-    invoke-static {}, Landroid/app/ActivityThread;->currentApplication()Landroid/app/Application;
+    invoke-static {}, Ldev/fotok/bridge/FoTokLanguage;->context()Landroid/content/Context;
 
     move-result-object v0
 

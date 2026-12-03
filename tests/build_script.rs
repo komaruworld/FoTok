@@ -497,11 +497,12 @@ fn dev_build_limits_parallel_jvm_load() {
 #[test]
 fn apkeep_fetch_checks_versions_before_downloading() {
     let script = fs::read_to_string("scripts/build.sh").expect("read scripts/build.sh");
+    let paths = fs::read_to_string("scripts/build-paths.sh").expect("read build path defaults");
     let fetch_body = function_body(&script, "fetch_with_apkeep");
 
     assert!(
-        script.contains(r#"APKEEP_OUTPUT_DIR="${APKEEP_OUTPUT_DIR:-/tmp}""#),
-        "apkeep cache should default to /tmp"
+        paths.contains(r#"APKEEP_OUTPUT_DIR="${APKEEP_OUTPUT_DIR:-$WORKDIR/cache/apkeep}""#),
+        "apkeep should use the project's download cache by default"
     );
     assert!(
         script.contains(r#"APKEEP_CMD="${APKEEP_CMD:-apkeep -a %PACKAGE% -d apk-pure %OUTPUT%}""#),
@@ -587,7 +588,7 @@ fn apkeep_cache_selection_only_uses_top_level_package_files() {
 
     assert!(
         candidates_body.contains("-maxdepth 1"),
-        "the /tmp cache scan must not recurse into build/install temp dirs"
+        "the package cache scan must not recurse into temporary directories"
     );
     assert!(
         candidates_body.contains(r#"-name "${PACKAGE_NAME}*.xapk""#),

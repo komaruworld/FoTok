@@ -5,7 +5,7 @@ project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_dir"
 device_serial="${1:?Usage: scripts/test-sticker-original.sh ADB_SERIAL}"
 source "$project_dir/scripts/android-test-tools.sh"
-test_dir="$(mktemp -d "$project_dir/work/sticker-original-test.XXXXXX")"
+test_dir="$(mktemp -d "$test_tmp_root/sticker-original-test.XXXXXX")"
 remote_dir="/data/local/tmp/fotok-sticker-original-$$"
 cleanup() {
   adb -s "$device_serial" shell rm -rf "$remote_dir" >/dev/null 2>&1 || true

@@ -18,4 +18,5 @@ if [[ ! -f "$android_jar" || ! -x "$d8_bin" ]]; then
   echo "Set ANDROID_HOME to an installed SDK, or set ANDROID_JAR and D8_BIN." >&2
   exit 1
 fi
-mkdir -p work
+test_tmp_root="${TMP_ROOT:-${WORKDIR:-$project_dir/build}/tmp}"
+mkdir -p -- "$test_tmp_root"

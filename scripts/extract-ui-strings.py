@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -12,6 +13,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
 
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD_DIR = Path(os.environ.get("WORKDIR") or ROOT / "build")
+TMP_ROOT = Path(os.environ.get("TMP_ROOT") or BUILD_DIR / "tmp")
 
 BUTTON_METHODS = {
     "setText",
@@ -80,14 +85,14 @@ def parse_args() -> argparse.Namespace:
         "paths",
         nargs="*",
         type=Path,
-        help="Decoded roots or files. Defaults to latest work/.tmp/smali-* and apk-*/res.",
+        help="Decoded roots or files. Defaults to smali-* and apk-*/res under build/tmp.",
     )
     parser.add_argument(
         "-o",
         "--output",
         type=Path,
-        default=Path("work/output/tiktok-buttons.tsv"),
-        help="Output path. Default: work/output/tiktok-buttons.tsv",
+        default=BUILD_DIR / "reports" / "tiktok-buttons.tsv",
+        help="Output path. Default: build/reports/tiktok-buttons.tsv",
     )
     parser.add_argument(
         "--json",
@@ -116,7 +121,7 @@ def count_files(path: Path, suffix: str) -> int:
 
 
 def largest_dirs(pattern: str, suffix: str, limit: int = 2) -> list[Path]:
-    candidates = [p for p in Path("work/.tmp").glob(pattern) if p.is_dir()]
+    candidates = [p for p in TMP_ROOT.glob(pattern) if p.is_dir()]
     return [
         path
         for path, count in sorted(
@@ -146,6 +151,10 @@ def iter_files(paths: Iterable[Path], suffixes: tuple[str, ...]) -> Iterable[Pat
         elif path.is_dir():
             for suffix in suffixes:
                 yield from path.rglob(f"*{suffix}")
+
+
+def source_name(path: Path) -> str:
+    return str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
 
 
 def decode_smali_string(value: str) -> str:
@@ -236,7 +245,7 @@ def extract_smali(paths: list[Path], min_len: int) -> list[UiString]:
                                 text=text,
                                 owner=owner or target_class,
                                 method=method,
-                                source=str(file_path),
+                                source=source_name(file_path),
                                 line=line_no,
                             )
                         )
@@ -279,7 +288,7 @@ def extract_resources(paths: list[Path], min_len: int, all_strings: bool) -> lis
                     text=text,
                     owner=element.tag,
                     method="resource",
-                    source=str(file_path),
+                    source=source_name(file_path),
                     line=0,
                     resource_name=name,
                 )

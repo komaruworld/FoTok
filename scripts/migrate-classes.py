@@ -188,9 +188,10 @@ def main():
     )
     report = args.report
     if args.apks:
-        work = ROOT / "work" / "unoc"
-        work.mkdir(parents=True, exist_ok=True)
-        report = Path(tempfile.mkdtemp(dir=work, prefix="compare-"))
+        build_dir = Path(os.environ.get("WORKDIR") or ROOT / "build")
+        reports = build_dir / "reports" / "unoc"
+        reports.mkdir(parents=True, exist_ok=True)
+        report = Path(tempfile.mkdtemp(dir=reports, prefix="compare-"))
         print(f"unoc-rs report: {report}", file=sys.stderr, flush=True)
         subprocess.run(
             [

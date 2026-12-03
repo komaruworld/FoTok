@@ -6,7 +6,7 @@ project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_dir"
 device_serial="${1:?Usage: scripts/test-session-export.sh ADB_SERIAL}"
 source "$project_dir/scripts/android-test-tools.sh"
-test_dir="$(mktemp -d "$project_dir/work/session-export-test.XXXXXX")"
+test_dir="$(mktemp -d "$test_tmp_root/session-export-test.XXXXXX")"
 remote_dir="/data/local/tmp/fotok-session-test-$$"
 adb_command=(adb -s "$device_serial")
 cleanup() {

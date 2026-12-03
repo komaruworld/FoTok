@@ -2,13 +2,13 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
 JADX_BIN="${JADX_BIN:-jadx}"
 JADX_THREADS="${JADX_THREADS:-4}"
 
-INPUT=""
-OUTPUT=""
+INPUT="${INPUT:-$ROOT_DIR/inputs/splits}"
+OUTPUT="${OUT:-${WORKDIR:-$ROOT_DIR/build}/jadx}"
 VERSION=""
 SOURCE=""
 FORCE=0
@@ -22,11 +22,11 @@ COMMIT_MESSAGE=""
 usage() {
   cat <<'EOF_USAGE'
 Usage:
-  scripts/jadx-snapshot.sh --input APK_OR_XAPK_OR_SPLIT_DIR --out DIR [options]
+  scripts/jadx-snapshot.sh [options]
 
 Options:
-  --input PATH       Clean APK, XAPK/APKM, or directory with split APKs.
-  --out DIR          Output directory for the JADX snapshot.
+  --input PATH       Clean APK, XAPK/APKM, or split APK directory (default: inputs/splits).
+  --out DIR          Output directory for the snapshot (default: build/jadx).
   --version TEXT     Version label written into snapshot metadata.
   --source TEXT      Snapshot source label, for example: apkeep.
   --force            Delete the output directory before writing.
@@ -34,19 +34,21 @@ Options:
   --fallback         Use raw fallback code output mode.
   --deobf            Enable JADX deobfuscation aliases.
   --deobf-cfg FILE   Stable JADX .jobf mapping file. Implies --deobf.
-  --commit           Commit the generated snapshot in the git repo containing --out.
+  --commit           Commit only the generated snapshot, even in an ignored output directory.
   --message TEXT     Commit message for --commit.
   --help             Show this help.
 
 Environment:
+  INPUT, OUT         Override the default input and output paths.
+  WORKDIR            Intermediate build directory (default: build).
   JADX_BIN           JADX command path (default: jadx).
   JADX_THREADS       JADX thread count (default: 4).
   JADX_OPTS          JVM options consumed by JADX, for example: -Xmx6g.
 
 Example:
   ./scripts/jadx-snapshot.sh \
-    --input work/orig-xapk \
-    --out ../ttdump \
+    --input inputs/splits \
+    --out build/jadx \
     --version 40.x.x \
     --source apkeep \
     --force \
@@ -67,21 +69,15 @@ require_cmd() {
   fi
 }
 
-absolute_path() {
-  local path="$1"
-  if [[ "$path" = /* ]]; then
-    printf '%s\n' "$path"
-  else
-    printf '%s/%s\n' "$(pwd)" "$path"
-  fi
-}
-
 assert_safe_output() {
   local path="$1"
-  [[ -n "$path" ]] || fail "--out is empty"
-  [[ "$path" != "/" ]] || fail "refusing to use / as output"
-  [[ "$path" != "$HOME" ]] || fail "refusing to use HOME as output"
-  [[ "$path" != "$ROOT_DIR" ]] || fail "refusing to overwrite project root"
+  local protected_dir
+  for protected_dir in "$ROOT_DIR" "$(realpath -m -- "$HOME")" "$INPUT"; do
+    if [[ "$path" == / || "$protected_dir/" == "$path/"* ]]; then
+      fail "refusing to overwrite $protected_dir or its parent"
+    fi
+  done
+  [[ "$path/" != */.git/* ]] || fail "refusing to write inside Git metadata"
 }
 
 is_git_root() {
@@ -176,19 +172,17 @@ write_metadata() {
 commit_snapshot() {
   local output_dir="$1"
   local message="$2"
-  local git_root
-
-  git_root="$(git -C "$output_dir" rev-parse --show-toplevel 2>/dev/null)" ||
+  git -C "$output_dir" rev-parse --show-toplevel >/dev/null 2>&1 ||
     fail "--out is not inside a git repository; run git init there first"
 
-  git -C "$git_root" add -A
+  git -C "$output_dir" add --force --all -- .
 
-  if git -C "$git_root" diff --cached --quiet; then
+  if git -C "$output_dir" diff --cached --quiet -- .; then
     echo "No snapshot changes to commit."
     return 0
   fi
 
-  git -C "$git_root" commit -m "$message"
+  git -C "$output_dir" commit --only -m "$message" -- .
 }
 
 while (($# > 0)); do
@@ -252,11 +246,14 @@ done
 [[ -n "$OUTPUT" ]] || fail "--out is required"
 
 require_cmd "$JADX_BIN"
+require_cmd realpath
 require_cmd sha256sum
 require_cmd stat
 
-INPUT="$(absolute_path "$INPUT")"
-OUTPUT="$(absolute_path "$OUTPUT")"
+INPUT="$(realpath -m -- "$INPUT")"
+# Replacing an output symlink must never erase the directory it points to.
+[[ ! -L "$(realpath -ms -- "$OUTPUT")" ]] || fail "--out is a symbolic link"
+OUTPUT="$(realpath -m -- "$OUTPUT")"
 assert_safe_output "$OUTPUT"
 
 declare -a INPUT_FILES
@@ -294,7 +291,7 @@ JADX_ARGS=(
 if ((USE_DEOBF)); then
   JADX_ARGS+=(--deobf)
   if [[ -n "$DEOBF_CFG" ]]; then
-    DEOBF_CFG="$(absolute_path "$DEOBF_CFG")"
+    DEOBF_CFG="$(realpath -m -- "$DEOBF_CFG")"
     mkdir -p "$(dirname "$DEOBF_CFG")"
     JADX_ARGS+=(--deobf-cfg-file "$DEOBF_CFG" --deobf-cfg-file-mode read-or-save)
   fi

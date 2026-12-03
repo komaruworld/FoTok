@@ -35,7 +35,7 @@
     .registers 4
 
     :try_start
-    invoke-static {}, Landroid/app/ActivityThread;->currentApplication()Landroid/app/Application;
+    invoke-static {}, Ldev/fotok/bridge/FoTokLanguage;->context()Landroid/content/Context;
 
     move-result-object v0
 
