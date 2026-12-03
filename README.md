@@ -2,8 +2,6 @@
 
 [RU](README.RU.md) | **EN**
 
-[![GPL-3.0 license](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-
 FoTok is a free and open-source mod for the latest version of TikTok on Android.
 
 To download the APK, go to the [latest FoTok release](https://github.com/komaruworld/fotok/releases/latest).
