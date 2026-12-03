@@ -1,0 +1,145 @@
+name: FoTok autobuild
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TIKTOK_VERSION: ${{ vars.TIKTOK_VERSION || '48.0.4' }}
+      RUSTUP_TOOLCHAIN: 1.97.1
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    outputs:
+      tiktok-version: ${{ steps.profile.outputs.version }}
+    concurrency:
+      # Re-running an older workflow must not cancel the newest push.
+      group: fotok-autobuild-build-${{ github.run_attempt == 1 && 'main' || github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select compatibility profile
+        id: profile
+        run: |
+          [[ "$TIKTOK_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          profile="$GITHUB_WORKSPACE/compat/$TIKTOK_VERSION.json"
+          jq -e --arg version "$TIKTOK_VERSION" '.tiktok_version == $version' "$profile"
+          echo "FOTOK_PROFILE=$profile" >> "$GITHUB_ENV"
+          echo "version=$TIKTOK_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check Rust sources
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --target aarch64-linux-android
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Prepare Android tools
+        env:
+          BUILD_TOOLS: 35.0.0
+          NDK_VERSION: 27.2.12479018
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION"
+          echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Download and verify original TikTok APK
+        run: |
+          package=com.zhiliaoapp.musically
+          apk="$RUNNER_TEMP/tiktok.apk"
+          source=$(jq -ce --arg version "$TIKTOK_VERSION" '.[$version] // error("Unknown TikTok APK: " + $version)' .github/tiktok-sources.json)
+          code=$(jq -er '.versionCode' <<< "$source")
+          digest=$(jq -er '.sha256' <<< "$source")
+          curl --fail --location --retry 3 -o "$apk" "https://d.apkpure.net/b/APK/$package?versionCode=$code"
+          printf '%s  %s\n' "$digest" "$apk" | sha256sum --check
+          apksigner verify "$apk"
+          badging=$(aapt2 dump badging "$apk")
+          [[ "${badging%%$'\n'*}" == "package: name='$package' versionCode='$code' versionName='$TIKTOK_VERSION' "* ]]
+
+      - name: Build, sign and verify APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FOTOK_KEYSTORE_BASE64 }}
+          FOTOK_GIT_LABEL: autobuild
+          SIGN_KEY_ALIAS: ${{ secrets.FOTOK_KEY_ALIAS }}
+          SIGN_STOREPASS: ${{ secrets.FOTOK_STOREPASS }}
+          SIGN_KEYPASS: ${{ secrets.FOTOK_KEYPASS }}
+        run: |
+          umask 077
+          export SIGN_KEYSTORE="$RUNNER_TEMP/fotok.keystore"
+          trap 'rm -f "$SIGN_KEYSTORE"' EXIT
+          printf '%s' "${KEYSTORE_BASE64:?Set FOTOK_KEYSTORE_BASE64 in Actions secrets}" | base64 --decode > "$SIGN_KEYSTORE"
+          test -s "$SIGN_KEYSTORE"
+          unset KEYSTORE_BASE64
+          FOTOK_CLASS_PROFILE="$FOTOK_PROFILE" cargo run --locked --release -- build \
+            --input-apk "$RUNNER_TEMP/tiktok.apk" --arm64-only --out-apk dist/FoTok.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fotok-apk
+          path: dist/FoTok.apk
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: fotok-autobuild-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fotok-apk
+
+      - name: Update autobuild release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TIKTOK_VERSION: ${{ needs.build.outputs.tiktok-version }}
+        run: |
+          api="repos/$GH_REPO"
+          current_head() { gh api "$api/git/ref/heads/main" --jq .object.sha; }
+          head_sha=$(current_head)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit $GITHUB_SHA."
+            exit 0
+          fi
+          release_id=$(gh api "$api/releases/tags/autobuild" --jq 'select(.immutable != true and .draft == false) | .id')
+          : "${release_id:?The autobuild release must be published and mutable}"
+          asset="FoTok-$TIKTOK_VERSION-arm64-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.apk"
+          mv FoTok.apk "$asset"
+          gh release upload autobuild "$asset"
+          # A failed promotion should leave the old tag and download together.
+          trap 'gh release delete-asset autobuild "$asset" --yes' EXIT
+          head_sha=$(current_head)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit arrived during upload."
+            exit 0
+          fi
+          gh api --method PATCH "$api/git/refs/tags/autobuild" -f sha="$GITHUB_SHA" -F force=true --silent
+          trap - EXIT
+
+          # Keep the previous download available until the new release is ready.
+          gh api --paginate "$api/releases/$release_id/assets" | \
+            jq -r --arg keep "$asset" '.[] | select(.name != $keep and
+              (.name | test("^FoTok-[0-9]+\\.[0-9]+\\.[0-9]+-arm64-[0-9a-f]{12}-[0-9]+-[0-9]+\\.apk$"))) | .id' | \
+            while read -r id; do gh api --method DELETE "$api/releases/assets/$id" --silent; done
