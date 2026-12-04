@@ -73,9 +73,10 @@ const ENABLE_RSS_INBOX_SURFACE_PATCHES: bool = true;
 
 type PatchFunction = fn(&str) -> Result<(String, usize)>;
 
-pub(in crate::smali_patcher) struct PatchOutcome {
+pub(crate) struct PatchOutcome {
     pub content: String,
     pub replacements: usize,
+    pub applied: Vec<(&'static str, usize)>,
 }
 
 trait SmaliTransform {
@@ -116,12 +117,12 @@ impl SmaliTransform for FunctionTransform {
     }
 }
 
-pub(in crate::smali_patcher) struct PatchPipeline {
+pub(crate) struct PatchPipeline {
     transforms: Vec<Box<dyn SmaliTransform>>,
 }
 
 impl PatchPipeline {
-    pub(in crate::smali_patcher) fn standard() -> Self {
+    pub(crate) fn standard() -> Self {
         let mut transforms: Vec<Box<dyn SmaliTransform>> = vec![
             Box::new(RegexTransform),
             transform(
@@ -304,7 +305,7 @@ impl PatchPipeline {
 
     /// Transforms for TikTok's dynamic feature DEX files, which only need their
     /// own hooks and must not receive base-APK rewrites.
-    pub(in crate::smali_patcher) fn dynamic_feature() -> Self {
+    pub(crate) fn dynamic_feature() -> Self {
         Self {
             transforms: vec![
                 transform(
@@ -329,9 +330,14 @@ impl PatchPipeline {
         }
     }
 
-    pub(in crate::smali_patcher) fn apply(&self, content: &str) -> Result<PatchOutcome> {
+    pub(crate) fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.transforms.iter().map(|transform| transform.name())
+    }
+
+    pub(crate) fn apply(&self, content: &str) -> Result<PatchOutcome> {
         let mut patched_content = content.to_owned();
         let mut replacements = 0;
+        let mut applied = Vec::new();
 
         let mut legacy = false;
         for transform in &self.transforms {
@@ -352,6 +358,7 @@ impl PatchPipeline {
             }
             patched_content = candidate;
             replacements += transform_replacements;
+            applied.push((transform.name(), transform_replacements));
         }
 
         if legacy {
@@ -360,6 +367,7 @@ impl PatchPipeline {
         Ok(PatchOutcome {
             content: patched_content,
             replacements,
+            applied,
         })
     }
 }

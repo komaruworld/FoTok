@@ -9,12 +9,28 @@ const TYPING_COROUTINE_MARKER: &str = "# FOTOK_PRIVACY_HIDE_QUEUED_TYPING";
 
 pub(super) fn patch(content: &str) -> Option<Result<(String, usize)>> {
     let target = content.lines().find(|line| line.starts_with(".class "))?;
+    let current = crate::class_profile::tiktok_version() == "48.0.4";
     match target.strip_prefix(".class public final ")? {
-        "LX/0H2t;" => Some(patch_reporter(content)),
-        "LX/0JDF;" => Some(patch_fetcher(content)),
-        "LX/0GLU;" => Some(patch_single_read(content)),
-        "LX/0mQT;" => Some(patch_batch_read(content)),
-        "LX/0NgJ;" => Some(patch_legacy_read(content)),
+        "LX/0H2t;" if current || content.contains(".implements LX/0H2s;") => {
+            Some(patch_reporter(content))
+        }
+        "LX/0JDF;" if current || content.contains(".field public final LIZ:LX/0H21;") => {
+            Some(patch_fetcher(content))
+        }
+        "LX/0GLU;" if current || content.contains(".field public final LIZ:LX/0C11;") => {
+            Some(patch_single_read(content))
+        }
+        "LX/0mQT;"
+            if current
+                || content.contains(
+                    "Lcom/bytedance/im/core/proto/BatchMarkConversationReadRequestBody;",
+                ) =>
+        {
+            Some(patch_batch_read(content))
+        }
+        "LX/0NgJ;" if current || content.contains(".super LX/0G9R;") => {
+            Some(patch_legacy_read(content))
+        }
         "LX/0mlG;" if content.contains("TypingStatusSenderTimer$sendTypingEvent$1") => {
             Some(patch_typing_coroutine(content))
         }

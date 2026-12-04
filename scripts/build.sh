@@ -71,7 +71,7 @@ UNZIP_BIN="${UNZIP_BIN:-unzip}"
 ZIP_BIN="${ZIP_BIN:-zip}"
 SMALI_BIN="${SMALI_BIN:-}"
 # TikTok dynamic features whose DEX ships as lib/<abi>/libdex_<name>.so.
-DYNAMIC_FEATURE_DEX_MODULES="${DYNAMIC_FEATURE_DEX_MODULES:-df_im_bootfinish df_pipo_bnpl}"
+DYNAMIC_FEATURE_DEX_MODULES="${DYNAMIC_FEATURE_DEX_MODULES:-}"
 DEFAULT_SMALI_JOBS=1
 DEFAULT_DEX_JOBS=1
 DEFAULT_XAPK_JOBS=1
@@ -96,7 +96,7 @@ fi
 FOTOK_OBFUSCATION_SEED="${FOTOK_OBFUSCATION_SEED:-}"
 FOTOK_OBFUSCATION_ARGS=()
 CACHE_STATS_FILE=""
-FOTOK_PATCHER_BIN="${FOTOK_PATCHER_BIN:-$SO_SOURCE_DIR/target/release/fotok}"
+FOTOK_PATCHER_BIN="${FOTOK_PATCHER_BIN:-}"
 PATCHER_TOOL_BUILT=0
 BUILD_FINGERPRINT=""
 PATCH_FINGERPRINT=""
@@ -162,19 +162,11 @@ ensure_fotok_patcher() {
     return 0
   fi
 
-  if [[ -x "$FOTOK_PATCHER_BIN" ]]; then
-    local patcher_source
-    patcher_source="$(find "$SO_SOURCE_DIR/src" -type f -name '*.rs' -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n1 | cut -d' ' -f2-)"
-    if [[ "$patcher_source" -nt "$FOTOK_PATCHER_BIN" || "$DEFAULT_CLASS_PROFILE" -nt "$FOTOK_PATCHER_BIN" ]]; then
-      log "Rebuilding fotok patcher because sources are newer than $FOTOK_PATCHER_BIN"
-    else
-      PATCHER_TOOL_BUILT=1
-      return 0
-    fi
+  if [[ -z "$FOTOK_PATCHER_BIN" ]]; then
+    require_cmd cargo
+    FOTOK_PATCHER_BIN="$(cd "$SO_SOURCE_DIR" && cargo build --locked --release --bin fotok --message-format=json-render-diagnostics |
+      jq -ers 'first(.[] | select(.reason == "compiler-artifact" and .target.name == "fotok" and .executable != null) | .executable)')"
   fi
-
-  require_cmd cargo
-  (cd "$SO_SOURCE_DIR" && cargo build --release --quiet)
   if [[ ! -x "$FOTOK_PATCHER_BIN" ]]; then
     echo "Could not build fotok patcher binary: $FOTOK_PATCHER_BIN" >&2
     return 1
@@ -286,7 +278,7 @@ Options:
   --input-apk FILE      Input apk
   --input-xapk FILE     Input xapk (patches arm64 APKs/splits inside and repacks)
   --input-xapk-dir DIR  Directory containing unpacked XAPK files
-  --apktool-dir DIR     Rebuild decoded apktool project with apktool b -c, then align/sign/verify
+  --apktool-dir DIR     Rebuild a decoded project; use --input-apk with the original for verification
   --so-name NAME        Native library name without lib prefix (default: fotok)
   --so-file FILE        Force use prebuilt .so file
   --app-label NAME      Override application label text (android:label)
@@ -330,7 +322,7 @@ Environment:
   SIGN_V1_ENABLED      Enable legacy V1/JAR signing when 1 (default: 0)
   KEEP_ORIGINAL_V1_SIGNATURE Preserve input APK V1 metadata when 1 (default: 0; Android 7+)
   SIGN_VERIFY_MIN_SDK  Minimum SDK used by apksigner verify (default: 24 when V1 is off, SIGN_MIN_SDK when V1 is on)
-  VERIFY_BUILD_OUTPUT  Verify FoTok startup/menu hooks in the final APK/XAPK (default: 1)
+  VERIFY_BUILD_OUTPUT  Verify the packaged FoTok code against the original APK/XAPK (default: 1)
   APKTOOL_BIN, SIGN_KEYSTORE, SIGN_KEY_ALIAS, SIGN_STOREPASS, SIGN_KEYPASS
 EOF_USAGE
 }
@@ -636,11 +628,15 @@ compute_patch_fingerprint() {
 
   {
     printf 'patch-inputs\n'
+    git -C "$SO_SOURCE_DIR" rev-parse --short HEAD
+    git -C "$SO_SOURCE_DIR" describe --exact-match --tags HEAD 2>/dev/null || true
+    printf 'git-label=%s\n' "${FOTOK_GIT_LABEL:-}"
+    printf 'dynamic-features=%s\n' "$DYNAMIC_FEATURE_DEX_MODULES"
     printf 'fotok-obfuscate-functions=%s\n' "$FOTOK_OBFUSCATE_FUNCTIONS"
     printf 'fotok-obfuscation-seed=%s\n' "$obfuscation_seed_hash"
     sha256sum "$SCRIPT_DIR/build.sh"
     sha256sum "${FOTOK_CLASS_PROFILE:-$DEFAULT_CLASS_PROFILE}"
-    find "$SO_SOURCE_DIR/compat" -type f -name 'FoTokTikTokApi.smali' -print0 | sort -z | xargs -0 -r sha256sum
+    find "$SO_SOURCE_DIR/compat" -type f -print0 | sort -z | xargs -0 -r sha256sum
     [[ -f "$SO_SOURCE_DIR/Cargo.toml" ]] && sha256sum "$SO_SOURCE_DIR/Cargo.toml"
     [[ -f "$SO_SOURCE_DIR/Cargo.lock" ]] && sha256sum "$SO_SOURCE_DIR/Cargo.lock"
     if [[ -d "$SO_SOURCE_DIR/src" ]]; then
@@ -716,7 +712,7 @@ cache_key_for_apk() {
     printf 'apk=%s\n' "$apk_hash"
     printf 'so=%s\n' "$so_hash"
     printf 'build=%s\n' "$BUILD_FINGERPRINT"
-    if [[ "$action" == "code-full" || "$action" == "code-fast" ]]; then
+    if [[ "$action" == "code-full" || "$action" == "code-fast" || "$action" == "lib-only" ]]; then
       printf 'patch=%s\n' "$PATCH_FINGERPRINT"
     fi
     printf 'signing=%s\n' "$SIGNING_FINGERPRINT"
@@ -940,38 +936,80 @@ patch_dynamic_feature_dex() {
   local in_apk="$1"
   local entry="$2"
   local out_container
-  local work_dir changed
+  local work_dir changed dex index root listing
+  local -a changed_entries=()
 
-  out_container="$(realpath -m "$3")"
+  out_container="$(realpath -m "$3")" || return 2
 
-  if ! "$UNZIP_BIN" -l "$in_apk" "$entry" >/dev/null 2>&1; then
-    return 1
-  fi
-  work_dir="$(mktemp -d -p "$TMP_ROOT" dynamic-feature-XXXXX)"
-  mkdir -p "$work_dir/tree" "$work_dir/out"
+  "$UNZIP_BIN" -l "$in_apk" "$entry" >/dev/null 2>&1 || {
+    [[ $? -eq 11 ]] && return 1
+    return 2
+  }
+  work_dir="$(mktemp -d -p "$TMP_ROOT" dynamic-feature-XXXXX)" || return 2
+  mkdir -p "$work_dir/tree" "$work_dir/out" || return 2
   "$UNZIP_BIN" -p "$in_apk" "$entry" > "$work_dir/container.zip" || return 2
-  "$UNZIP_BIN" -p "$work_dir/container.zip" classes.dex > "$work_dir/classes.dex" || return 2
-
-  log "Disassembling dynamic feature $(basename "$entry")..."
-  "$FOTOK_PATCHER_BIN" disassemble-dex "$work_dir/classes.dex" -o "$work_dir/tree/smali" || return 2
+  listing="$("$UNZIP_BIN" -Z1 "$work_dir/container.zip")" || return 2
+  while IFS= read -r dex; do
+    [[ "$dex" =~ ^classes([0-9]+)?\.dex$ ]] || continue
+    index="$(dex_entry_index "$dex")" || return 2
+    root="smali"
+    if (( index > 1 )); then root="smali_classes$index"; fi
+    "$UNZIP_BIN" -p "$work_dir/container.zip" "$dex" > "$work_dir/$dex" || return 2
+    "$FOTOK_PATCHER_BIN" disassemble-dex "$work_dir/$dex" -o "$work_dir/tree/$root" || return 2
+  done <<< "$listing"
+  [[ -d "$work_dir/tree/smali" ]] || return 2
   "$FOTOK_PATCHER_BIN" patch \
     --dir "$work_dir/tree" \
     --dynamic-feature \
     --summary-file "$work_dir/summary.tsv" >/dev/null || return 2
-  changed="$(awk -F'\t' '{ total += $2 } END { print total + 0 }' "$work_dir/summary.tsv")"
-  if [[ "$changed" -eq 0 ]]; then
-    log "Dynamic feature $(basename "$entry") needs no hooks"
+  while IFS=$'\t' read -r root changed; do
+    [[ "$changed" =~ ^[0-9]+$ ]] || return 2
+    (( changed > 0 )) || continue
+    dex="classes.dex"
+    if [[ "$root" != "smali" ]]; then dex="classes${root#smali_classes}.dex"; fi
+    log "Assembling $entry/$dex ($changed patched classes)"
+    assemble_smali "$work_dir/tree/$root" "$work_dir/out/$dex" "$SMALI_JAVA_OPTS" "$SMALI_JOBS" || return 2
+    changed_entries+=("$dex")
+  done < "$work_dir/summary.tsv" || return 2
+  if (( ${#changed_entries[@]} == 0 )); then
     rm -rf "$work_dir"
     return 1
   fi
 
-  log "Assembling dynamic feature $(basename "$entry") ($changed patched classes)..."
-  assemble_smali "$work_dir/tree/smali" "$work_dir/out/classes.dex" "$SMALI_JAVA_OPTS" "$SMALI_JOBS" || return 2
-  # TikTok stores the DEX uncompressed inside the container.
-  rm -f "$out_container"
-  (cd "$work_dir/out" && "$ZIP_BIN" -q -0 -X "$out_container" classes.dex) || return 2
+  # Update the stored DEX while preserving any other entries in the container.
+  mv "$work_dir/container.zip" "$out_container" || return 2
+  (cd "$work_dir/out" && "$ZIP_BIN" -q -0 "$out_container" "${changed_entries[@]}") || return 2
   rm -rf "$work_dir"
   return 0
+}
+
+patch_dynamic_features() {
+  local apk="$1" output_dir="$2"
+  local -a unpacked_entries=()
+  local -n entries="${3:-unpacked_entries}"
+  local module entry container status listing
+  local -a candidates=() modules=()
+  if [[ -n "$DYNAMIC_FEATURE_DEX_MODULES" ]]; then
+    IFS=$' \t' read -r -a modules <<< "${DYNAMIC_FEATURE_DEX_MODULES//$'\n'/ }"
+    for module in "${modules[@]}"; do candidates+=("lib/$ABI/libdex_${module}.so"); done
+  else
+    listing="$("$UNZIP_BIN" -Z1 "$apk")"
+    while IFS= read -r entry; do
+      [[ "$entry" == "lib/$ABI/libdex_"*.so ]] && candidates+=("$entry")
+    done <<< "$listing"
+  fi
+  for entry in "${candidates[@]}"; do
+    container="$output_dir/${entry##*/}"
+    if patch_dynamic_feature_dex "$apk" "$entry" "$container"; then
+      entries+=(--entry "${entry}=${container}")
+    else
+      status=$?
+      if (( status != 1 )); then
+        echo "Error: Patching dynamic feature $entry failed" >&2
+        return "$status"
+      fi
+    fi
+  done
 }
 
 cache_key_for_patched_dex() {
@@ -1747,8 +1785,12 @@ patch_apk() {
         fi
       fi
       log "Assembling $(basename "$dex_file")..."
-      assemble_smali "$in_smali" "$rebuilt" "$SMALI_JAVA_OPTS" "$SMALI_JOBS"
-      if [[ "$DEV_CACHE" -eq 1 ]]; then
+      if [[ -z "$SMALI_BIN" ]]; then
+        "$FOTOK_PATCHER_BIN" assemble-smali "$in_smali" -o "$rebuilt" --overflow-dir "$rebuilt.parts"
+      else
+        assemble_smali "$in_smali" "$rebuilt" "$SMALI_JAVA_OPTS" "$SMALI_JOBS"
+      fi
+      if [[ "$DEV_CACHE" -eq 1 && ! -d "$rebuilt.parts" ]]; then
         store_cached_patched_dex "$dex_cache_key" "$rebuilt"
       fi
     ) &
@@ -1778,6 +1820,13 @@ patch_apk() {
     IFS=":" read -r idx dex_file in_smali dex_entry <<< "$item"
     mv "${dex_file}.tmp" "$dex_file"
     dexes_to_replace+=("$dex_entry:$dex_file")
+    local part=1 extra_entry
+    while [[ -f "${dex_file}.tmp.parts/$part.dex" ]]; do
+      extra_entry="$(next_classes_dex_entry "${dex_entries[@]}")"
+      dex_entries+=("$extra_entry")
+      dexes_to_replace+=("$extra_entry:${dex_file}.tmp.parts/$part.dex")
+      part=$((part + 1))
+    done
   done
   for item in "${dexes_to_replace[@]}"; do
     IFS=":" read -r dex_entry dex_file <<< "$item"
@@ -1786,20 +1835,9 @@ patch_apk() {
   rm -rf "$smali_dir"
 
   replace_args+=(--stored-entry "lib/$ABI/lib${SO_NAME}.so=$SO_FILE")
+  patch_dynamic_features "$in_apk" "$dex_dir" replace_args
   if [[ "$require_app_class" -eq 1 ]]; then
-    local df_module df_entry df_container df_status
-    for df_module in $DYNAMIC_FEATURE_DEX_MODULES; do
-      df_entry="lib/$ABI/libdex_${df_module}.so"
-      df_container="$dex_dir/libdex_${df_module}.so"
-      df_status=0
-      patch_dynamic_feature_dex "$in_apk" "$df_entry" "$df_container" || df_status=$?
-      case "$df_status" in
-        0) replace_args+=(--entry "${df_entry}=${df_container}") ;;
-        1) ;;
-        *) echo "Error: Patching dynamic feature $df_entry failed" >&2; return 1 ;;
-      esac
-    done
-
+    bridge_dex_entry="$(next_classes_dex_entry "${dex_entries[@]}")"
     log "Building FoTok bridge dex as $bridge_dex_entry"
     build_bridge_dex_cached "$bridge_dex" || { echo "Error: Bridge dex build failed" >&2; return 1; }
     log "Adding FoTok bridge dex as $bridge_dex_entry"
@@ -1928,6 +1966,7 @@ patch_apk_fast_app() {
 
   mkdir -p "$unpack_dir/lib/$ABI"
   cp "$SO_FILE" "$unpack_dir/lib/$ABI/lib${SO_NAME}.so"
+  patch_dynamic_features "$in_apk" "$unpack_dir/lib/$ABI"
 
   local unsigned_apk
   unsigned_apk="$(mktemp -p "$TMP_ROOT" patched-fast-unsigned-XXXXXX.apk)"
@@ -1941,14 +1980,13 @@ patch_library_only() {
 
   log "Patching library-only $in_apk"
 
-  local unsigned_apk
+  local unsigned_apk feature_dir
   unsigned_apk="$(mktemp -p "$TMP_ROOT" lib-only-unsigned-XXXXXX.apk)"
-  "$FOTOK_PATCHER_BIN" embed-so \
-    --apk "$in_apk" \
-    --so "$SO_FILE" \
-    --abi "$ABI" \
-    --out "$unsigned_apk" \
-    --lib-name "lib${SO_NAME}.so"
+  feature_dir="$(mktemp -d -p "$TMP_ROOT" split-features-XXXXX)"
+  local -a replace_args=(--stored-entry "lib/$ABI/lib${SO_NAME}.so=$SO_FILE")
+  patch_dynamic_features "$in_apk" "$feature_dir" replace_args
+  "$FOTOK_PATCHER_BIN" replace-apk-entries --apk "$in_apk" --out "$unsigned_apk" "${replace_args[@]}"
+  rm -rf "$feature_dir"
   package_apk "$unsigned_apk" "$out_apk"
 }
 
@@ -2157,24 +2195,30 @@ patch_base_manifest_cached() {
 
 verify_build_output() {
   local package="$1"
+  local source="${INPUT_APK:-${INPUT_XAPK_DIR:-$INPUT_XAPK}}"
 
   if [[ "$VERIFY_BUILD_OUTPUT" -ne 1 ]]; then
     log "Skipping final FoTok build verification"
     return 0
   fi
 
-  log "Verifying FoTok startup and menu hooks in $(basename "$package")"
-  "$FOTOK_PATCHER_BIN" verify-build \
+  if [[ -z "$source" ]]; then
+    echo "Full patch verification requires the original package. Supply --input-apk with --apktool-dir." >&2
+    return 1
+  fi
+  log "Verifying FoTok feature classes and hooks in $(basename "$package")"
+  FOTOK_OBFUSCATION_SEED="$FOTOK_OBFUSCATION_SEED" "$FOTOK_PATCHER_BIN" verify-build \
     --package "$package" \
     --package-name "$PACKAGE_NAME" \
-    --abi "$ABI"
+    --abi "$ABI" --source "$source"
 }
 
 process_input() {
   if [[ -n "$APKTOOL_PROJECT_DIR" ]]; then
     mkdir -p "$OUTPUT_DIR" "$(dirname "$OUT_APK")"
     rebuild_apktool_project "$APKTOOL_PROJECT_DIR" "$OUT_APK"
-    log "Done APK: $OUT_APK"
+    ensure_fotok_patcher
+    verify_build_output "$OUT_APK"
     return 0
   fi
 
@@ -2190,7 +2234,6 @@ process_input() {
       if base_manifest_was_patched_in_code; then
         log "Base manifest already patched before signing"
         verify_build_output "$OUT_APK"
-        log "Done APK: $OUT_APK"
         return 0
       fi
       local manifest_patched_apk="${TMP_ROOT}/single-manifest-patched.apk"
@@ -2203,7 +2246,6 @@ process_input() {
       fi
     fi
     verify_build_output "$OUT_APK"
-    log "Done APK: $OUT_APK"
     return 0
   fi
 
@@ -2271,19 +2313,44 @@ process_input() {
   "$FOTOK_PATCHER_BIN" pack-zip-dir --dir "$staging" --out "$out_xapk_path"
   verify_build_output "$out_xapk_path"
   print_cache_summary
-  log "Done XAPK: $out_xapk_path"
 }
+
+publish_package() (
+  local destination staged
+  # Keep intermediate files (including the manifest marker) private to this build.
+  TMP_ROOT="$(mktemp -d -p "$TMP_ROOT" package-XXXXXXXX)"
+  local publish_dir=""
+  trap 'rm -rf -- "$TMP_ROOT"; if [[ -n "$publish_dir" ]]; then rm -rf -- "$publish_dir"; fi' EXIT
+  if [[ -n "$APKTOOL_PROJECT_DIR" || -n "$INPUT_APK" ]]; then
+    destination="$OUT_APK"
+    staged="$TMP_ROOT/$(basename "$destination")"
+    OUT_APK="$staged"
+  else
+    destination="$OUT_XAPK"
+    staged="$TMP_ROOT/$(basename "$destination")"
+    OUT_XAPK="$staged"
+  fi
+
+  process_input
+  # The work directory may live on a different filesystem from the download.
+  local parent
+  parent="$(dirname "$destination")"
+  mkdir -p -- "$parent"
+  publish_dir="$(mktemp -d -p "$parent" .fotok-package-XXXXXXXX)"
+  mv -- "$staged" "$publish_dir/package"
+  mv -fT -- "$publish_dir/package" "$destination"
+  log "Done: $destination"
+)
 
 main() {
   maybe_reexec_low_priority "$@"
 
   SCRIPT_START_TS="$(date +%s)"
   mkdir -p "$WORKDIR" "$OUTPUT_DIR" "$TMP_ROOT"
-  chmod -R 700 "$TMP_ROOT"
   log "Build limits: XAPK_JOBS=$XAPK_JOBS DEX_JOBS=$DEX_JOBS SMALI_JOBS=$SMALI_JOBS SMALI_JAVA_OPTS=$SMALI_JAVA_OPTS BRIDGE_SMALI_JOBS=$BRIDGE_SMALI_JOBS BRIDGE_SMALI_JAVA_OPTS=$BRIDGE_SMALI_JAVA_OPTS low_priority=$BUILD_LOW_PRIORITY fotok_obfuscation=$FOTOK_OBFUSCATE_FUNCTIONS keep_original_v1=$KEEP_ORIGINAL_V1_SIGNATURE"
 
   if [[ -n "$APKTOOL_PROJECT_DIR" ]]; then
-    process_input
+    publish_package
     return 0
   fi
 
@@ -2295,7 +2362,9 @@ main() {
   fi
 
   build_so
-  process_input
+  publish_package
 }
 
-main "${ORIGINAL_ARGS[@]}"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "${ORIGINAL_ARGS[@]}"
+fi

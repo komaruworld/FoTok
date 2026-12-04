@@ -345,6 +345,19 @@ fn flags(mut bits: u32, kind: Kind) -> Result<String> {
     Ok(out)
 }
 
+pub(crate) fn class_sources(bytes: &[u8]) -> Result<BTreeMap<String, String>> {
+    let dex = Dex::parse(bytes)?;
+    let mut sources = BTreeMap::new();
+    for offset in dex.data.table(96, 32)? {
+        let (name, source) = dex.class(offset)?;
+        ensure!(
+            sources.insert(name, source).is_none(),
+            "duplicate DEX class"
+        );
+    }
+    Ok(sources)
+}
+
 pub(crate) fn disassemble(input: &Path, output: &Path) -> Result<()> {
     let bytes = fs::read(input).with_context(|| format!("read {}", input.display()))?;
     let dex = Dex::parse(&bytes)?;

@@ -10,11 +10,6 @@ pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(
         return Ok((content.to_string(), 0));
     }
     if !content
-        .contains(".method public final yr(Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;)Z")
-    {
-        return Ok((content.to_string(), 0));
-    }
-    if !content
         .contains(".class public final Lcom/ss/android/ugc/aweme/feed/assem/tikbot/TakoTrigger;")
         && !content.contains(
             ".class public final Lcom/ss/android/ugc/aweme/feed/assem/tikbot/TakoTriggerRoof;",
@@ -24,7 +19,7 @@ pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(
     }
 
     let method_pattern = Regex::new(
-        r#"(?ms)\.method public final yr\(Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;\)Z\n.*?\.end method"#,
+        r#"(?ms)\.method public final (?:yr|Dr)\(Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;\)Z\n.*?\.end method"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
         return Ok((content.to_string(), 0));

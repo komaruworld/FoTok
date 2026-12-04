@@ -1,4 +1,5 @@
 use std::fs;
+use std::process::Command;
 
 fn function_body<'a>(script: &'a str, name: &str) -> &'a str {
     let start_marker = format!("{name}() {{");
@@ -149,6 +150,78 @@ fn completed_builds_verify_startup_and_menu_hooks() {
         makefile.contains("verify-xapk:") && makefile.contains("verify-build --package"),
         "Makefile should expose standalone XAPK verification"
     );
+}
+
+#[test]
+fn dynamic_features_are_processed_individually_in_order() {
+    let output = Command::new("bash")
+        .args([
+            "-c",
+            r#"
+            source scripts/build.sh
+            patch_dynamic_feature_dex() { [[ "$2" != */libdex_optional.so ]]; }
+            replacements=()
+            patch_dynamic_features input.apk "/tmp/path with spaces" replacements
+            printf '%s\n' "${replacements[@]}"
+        "#,
+        ])
+        .env("ABI", "arm64-v8a")
+        .env(
+            "DYNAMIC_FEATURE_DEX_MODULES",
+            "df_im_bootfinish optional\nsecond",
+        )
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        [
+            "--entry",
+            "lib/arm64-v8a/libdex_df_im_bootfinish.so=/tmp/path with spaces/libdex_df_im_bootfinish.so",
+            "--entry",
+            "lib/arm64-v8a/libdex_second.so=/tmp/path with spaces/libdex_second.so",
+        ]
+    );
+}
+
+#[test]
+fn failed_verification_preserves_previous_download() {
+    let dir = tempfile::tempdir().unwrap();
+    for (input, output) in [("INPUT_APK", "OUT_APK"), ("INPUT_XAPK", "OUT_XAPK")] {
+        let destination = dir.path().join("previous package");
+        fs::write(&destination, b"verified").unwrap();
+        let result = Command::new("bash")
+            .args([
+                "-c",
+                r#"
+                source scripts/build.sh
+                process_input() {
+                  if [[ -n "$INPUT_APK" ]]; then
+                    printf incomplete > "$OUT_APK"
+                  else
+                    printf incomplete > "$OUT_XAPK"
+                  fi
+                  return 1
+                }
+                publish_package
+            "#,
+            ])
+            .env("TMP_ROOT", dir.path())
+            .env("INPUT_APK", "")
+            .env(input, "stock")
+            .env(output, &destination)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert_eq!(fs::read(destination).unwrap(), b"verified");
+    }
 }
 
 #[test]
@@ -310,9 +383,9 @@ fn dev_cache_keys_include_patch_inputs_and_signing() {
         "cache key should include smali overlays"
     );
     assert!(
-        apk_key_body.contains(r#"if [[ "$action" == "code-full" || "$action" == "code-fast" ]]"#)
+        apk_key_body.contains(r#"if [[ "$action" == "code-full" || "$action" == "code-fast" || "$action" == "lib-only" ]]"#)
             && apk_key_body.contains("patch=%s"),
-        "patch inputs should only invalidate APKs that need code patching"
+        "cached code and native splits must reflect the current feature patches"
     );
     assert!(
         apk_key_body.contains("hash_file \"$SO_FILE\""),
@@ -367,7 +440,8 @@ fn dev_cache_keys_include_patch_inputs_and_signing() {
         "native split detection should not use grep -q under pipefail"
     );
     assert!(
-        patch_library_body.contains("embed-so")
+        patch_library_body.contains("replace-apk-entries")
+            && patch_library_body.contains("patch_dynamic_features")
             && !patch_library_body.contains(r#""$UNZIP_BIN" -q"#),
         "library-only APK patching should stream through the Rust packer"
     );

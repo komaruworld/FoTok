@@ -2,6 +2,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail, ensure};
 
+#[derive(Debug)]
+pub(super) struct IdentifierLimit;
+
+impl std::fmt::Display for IdentifierLimit {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("DEX identifier table exceeds 16-bit index space")
+    }
+}
+
+impl std::error::Error for IdentifierLimit {}
+
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct Proto {
     pub result: String,
@@ -211,10 +222,7 @@ impl Pools {
             fields.len(),
             methods.len(),
         ] {
-            ensure!(
-                n <= 65536,
-                "DEX identifier table exceeds 16-bit index space"
-            );
+            ensure!(n <= 65536, IdentifierLimit);
         }
         Ok(Self {
             strings,

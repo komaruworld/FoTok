@@ -20,7 +20,11 @@ use fotok::RegionProfile;
 pub fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::DisassembleDex { dex, out } => crate::dex::smali::disassemble(&dex, &out),
-        Command::AssembleSmali { dir, out } => crate::dex::smali::assemble(&dir, &out),
+        Command::AssembleSmali {
+            dir,
+            out,
+            overflow_dir,
+        } => crate::dex::smali::assemble_directory(&dir, &out, overflow_dir.as_deref()),
         Command::MatchClasses {
             old,
             new,
@@ -258,14 +262,28 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Command::VerifyBuild {
             package,
+            source,
             package_name,
             abi,
         } => {
             let report = verify_build(VerifyBuildRequest {
                 package,
                 package_name,
-                abi_dir: abi,
+                abi_dir: abi.clone(),
             })?;
+            if let Some(source) = source {
+                crate::packages::build_verifier::verify_source(
+                    &source,
+                    &report.package,
+                    &abi,
+                    &report.bridge_dex_entry,
+                    report.base_apk_entry.as_deref(),
+                    std::env::var("FOTOK_OBFUSCATION_SEED")
+                        .ok()
+                        .filter(|seed| !seed.is_empty())
+                        .as_deref(),
+                )?;
+            }
             println!("verified {}", report.package.display());
             if let Some(base_apk_entry) = report.base_apk_entry {
                 println!("base APK: {base_apk_entry}");

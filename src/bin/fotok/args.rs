@@ -22,6 +22,9 @@ pub enum Command {
         dir: PathBuf,
         #[arg(short, long)]
         out: PathBuf,
+        /// Write numbered additional DEX files here if the identifier limit is exceeded.
+        #[arg(long)]
+        overflow_dir: Option<PathBuf>,
     },
     /// Locate FoTok dependencies by matching DEX reference sites between two APKs or XAPKs.
     MatchClasses {
@@ -301,11 +304,15 @@ pub enum Command {
         #[arg(long)]
         keep_original_v1_signature: bool,
     },
-    /// Verify that a built APK/XAPK contains FoTok startup, menu, and sticker hooks.
+    /// Verify FoTok features in a built APK or XAPK.
     VerifyBuild {
         /// Built APK or XAPK path.
         #[arg(long)]
         package: PathBuf,
+
+        /// Original APK, XAPK or unpacked XAPK directory for the complete patch check.
+        #[arg(long)]
+        source: Option<PathBuf>,
 
         /// Android application ID and base APK filename stem.
         #[arg(long, default_value = "com.zhiliaoapp.musically")]

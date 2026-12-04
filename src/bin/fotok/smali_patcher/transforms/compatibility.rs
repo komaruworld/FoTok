@@ -53,6 +53,7 @@ fn members(content: &str) -> String {
         .and_then(|line| line.split_whitespace().last())
         .unwrap_or_default();
     for (owner, old, new) in [
+        ("LX/19ln;", "LIZLLL()LX/0TWr;", "LJLJJL()Lnx7/a;"),
         (
             "Lcom/ss/android/ugc/aweme/im/customize/wallpaper/vm/WallpaperSettingsViewModel;",
             "w83(ZLX/03Vg;)Ljava/lang/Object;",

@@ -9,6 +9,9 @@ use crate::class_profile::classes;
 use crate::dex::dex_patcher;
 use crate::packages::xapk_manifest;
 
+mod features;
+pub(crate) use features::verify_source;
+
 const SETTINGS_ACTIVITY: &str = "dev.fotok.bridge.FoTokSettingsActivity";
 const INIT_PROVIDER: &str = "dev.fotok.bridge.FoTokInitProvider";
 const FOTOK_LAUNCHER_ALIAS: &str = "dev.fotok.bridge.FoTokLauncher";
@@ -834,6 +837,9 @@ fn verify_base_apk<R: Read + Seek>(
         |signal| !signal.bridge_definitions && signal.message_json_action_hook,
         "FoTok native message JSON action hook",
     )?;
+
+    features::verify_bridge(&read_zip_entry(&mut archive, &bridge.entry_name)?)
+        .with_context(|| format!("verify FoTok feature classes in {}", bridge.entry_name))?;
 
     Ok(VerifyBuildReport {
         package,
@@ -3458,10 +3464,36 @@ Ldev/fotok/bridge/FoTokNativeJsonActions; appendMessageAction",
         );
     }
 
+    fn bridge_fixture() -> &'static [u8] {
+        static BRIDGE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        BRIDGE.get_or_init(|| {
+            let dir = tempfile::tempdir().unwrap();
+            let sources = dir.path().join("smali");
+            let dex = dir.path().join("bridge.dex");
+            crate::smali_patcher::write_bridge_smali_with_seed(&sources, None).unwrap();
+            crate::dex::smali::assemble(&sources, &dex).unwrap();
+            fs::read(dex).unwrap()
+        })
+    }
+
+    #[test]
+    fn every_bridge_class_in_the_catalog_is_required_in_the_package() {
+        let broken = remove_apk_entry_marker(
+            valid_base_apk(),
+            "classes3.dex",
+            b"Ldev/fotok/bridge/FoTokFontPreviewRow;",
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let apk = dir.path().join("app.apk");
+        fs::write(&apk, broken).unwrap();
+        let error = verify_build(request(apk)).unwrap_err();
+        assert!(format!("{error:#}").contains("missing Ldev/fotok/bridge/FoTokFontPreviewRow;"));
+    }
+
     fn valid_base_apk() -> Vec<u8> {
         let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
         let resources = crate::packages::resource_table_patcher::test_launcher_icon_resources(true);
-        let files: [(&str, &[u8]); 17] = [
+        let files: &[(&str, &[u8])] = &[
             ("resources.arsc", &resources),
             (
                 "AndroidManifest.xml",
@@ -3475,11 +3507,7 @@ Ldev/fotok/bridge/FoTokNativeJsonActions; appendMessageAction",
                 "classes2.dex",
                 b"SupportGroupVM LX/18z0; Ldev/fotok/bridge/FoTokSupportGroupHook; appendOpenDebugRvmp Lcom/bytedance/tux/drawable/TuxIconDrawable; Ldev/fotok/bridge/FoTokSettingsIcon; \x07resolve\x00 Lcom/ss/android/ugc/aweme/experiment/CommentStickerConsumptionSpecExp; fotok.comment_sticker_quick_save Lcom/ss/android/ugc/aweme/comment/model/CommentItemList; items Ldev/fotok/bridge/FoTokCommentFilter; filterList Ls8; Lcom/ss/android/ugc/aweme/im/contacts/api/model/IMUser; Ldev/fotok/bridge/FoTokCopyUidAction; Ldev/fotok/bridge/FoTokFeedFilter; addIfAllowed Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH; LX/0BcP; getSessionId Ldev/fotok/bridge/FoTokStreakScheduler; recordSession Ldev/fotok/bridge/FoTokStreakAuto; checkAndSendById LX/05Da; Lcom/ss/android/ugc/aweme/im/chatroom/unread/indicator/UnreadIndicatorFakeMsgProtocol; Lcom/ss/android/ugc/aweme/im/b2c/golive/GoLiveFakeMsgProtocol; Ldev/fotok/bridge/FoTokRssFakeMsgProtocol; LX/1Dnz; LJJJJLI Ldev/fotok/bridge/FoTokRssConversationBridge; resolveVisibleMessages LX/0Bfh; injectFallbackConversation LX/0Bcu; LX/0BcI; LIZJ LX/0Bgn; VOSnapshotPlugin$afterPageRegistered$1 LJJIIJ Ldev/fotok/bridge/FoTokRssInboxBridge; injectSessionRow Lcom/ss/android/ugc/aweme/im/core/chatlist/impl/engine/ChatListEngine; LJIILL LJJIJ Ldev/fotok/bridge/FoTokRssInboxUiBridge; injectSessionWrapper Lcom/ss/android/ugc/aweme/inbox/v2/InboxFragmentV2; onViewCreated Ldev/fotok/bridge/FoTokRssInboxView; attachInboxRow LX/0BVO; Ldev/fotok/bridge/FoTokMessageJson; remember Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/gif/StoreStickerCardReusedUISlot; Zp a:sticker_type Ldev/fotok/bridge/FoTokStickerModerationBypass; sanitize visibleStickerType LX/0l6D; Ldev/fotok/bridge/FoTokVersionText;->append(Ljava/lang/String;)Ljava/lang/String; LX/09TD; LJI setColorFilter LJIILL LJII Ldev/fotok/bridge/FoTokAccentView; applyLikeDrawablePairAfterStock applyCurrentLikeLottie LX/0H5B; LJIIJ LLJILJILJ LLJJI applyMainCommentLikeChild LX/1KbD; LJIIIIZZ LLILZLL LLJ applyCompactCommentLikeChild Lcom/ss/android/ugc/aweme/comment/photocomment/CommentInnerDiggAssem; Kp LLJJLIIIJLLLLLLLZ LLJLIL applyPhotoCommentLikeChild Lcom/ss/android/ugc/aweme/comment/photocomment/CommentInnerDiggAssemV2; applyPhotoCommentLikeChildV2 LX/03Pz; LIZ Lcom/bytedance/common/wschannel/model/WsChannelMsg; channelId Ldev/fotok/bridge/FoTokWsLogger; logSend Lcom/ss/android/ugc/aweme/im/typingindicator/timer/TypingStatusSenderTimer; LX/0COr; Lcom/ss/android/ugc/aweme/im/activity/status/sdk/core/ActivityStatusContainer; LX/1ISH; LX/0C2J; LX/1IOD; LX/07e2; Lcom/ss/android/ugc/profile/platform/base/viewmodel/ProfilePlatformViewModel; Ldev/fotok/bridge/FoTokPrivacy; hideTyping hideActivityStatus hideReadReceipts hideStoryViews hideProfileViews",
             ),
-            (
-                "classes3.dex",
-                "FoTokSettingsActivity.java FoTokInitProvider.java FoTokSupportGroupHook.java Ldev/fotok/bridge/FoTokMock; Ldev/fotok/bridge/FoTokNative; FoTokLogoDrawable.java FoTokSettingsIcon.java Ldev/fotok/bridge/FoTokSettingsIcon; resourceId resolve FoTokCopyUidAction.java FoTokCopyUidType.java FoTokCopyUidClick.java Ldev/fotok/bridge/FoTokCopyUidAction; Ldev/fotok/bridge/FoTokCopyUidType; Ldev/fotok/bridge/FoTokCopyUidClick; LX/1MlT; LX/0nk1; BaseContact getUid titleFor middleLabelFor FoTokStreakScheduler.java FoTokStreakAuto.java FoTokRssScheduler.java FoTokRssFakeMsgProtocol.java FoTokRssConversationBridge.java FoTokRssInboxBridge.java FoTokRssInboxUiBridge.java FoTokRssInboxView.java FoTokMessageJson.java FoTokStickerModerationBypass.java FoTokWsLogger.java logSend Ldev/fotok/bridge/FoTokRssInboxBridge; newNativeSession resolvePageKey LX/0BcW; LX/0BcY; LX/0Bcg; newSingleExtra FoTokUi.java FoTokVersionText.java setFooterLabel FoTokAccentView.java Ldev/fotok/bridge/FoTokAccentView; applyLikeDrawablePairAfterStock applyCurrentLikeLottie applyMainCommentLikeChild applyCompactCommentLikeChild applyPhotoCommentLikeChild applyPhotoCommentLikeChildV2 FoTokStickerDownloadMenu.java FoTokStickerDownloadAction.java FoTokStickerDownloader.java FoTokStickerDownloadTask.java FoTokStickerDownloadClick.java FoTokStickerDownloadPopup.java FoTokStickerSheetDownload.java FoTokStickerSheetDownloadClick.java FoTokStickerFormat.java FoTokStickerFormatClick.java FoTokStickerTranscoder.java FoTokStickerAnimation.java FoTokGifEncoder.java FoTokVideoEncoder.java Ldev/fotok/bridge/FoTokStickerDownloadMenu; Ldev/fotok/bridge/FoTokStickerDownloadAction; Ldev/fotok/bridge/FoTokStickerDownloader; Ldev/fotok/bridge/FoTokStickerDownloadTask; Ldev/fotok/bridge/FoTokStickerDownloadClick; Ldev/fotok/bridge/FoTokStickerDownloadPopup; Ldev/fotok/bridge/FoTokStickerSheetDownload; Ldev/fotok/bridge/FoTokStickerSheetDownloadClick; Ldev/fotok/bridge/FoTokStickerFormat; Ldev/fotok/bridge/FoTokStickerFormatClick; Ldev/fotok/bridge/FoTokStickerTranscoder; Ldev/fotok/bridge/FoTokStickerAnimation; Ldev/fotok/bridge/FoTokGifEncoder; Ldev/fotok/bridge/FoTokGifEncoder$BitWriter; Ldev/fotok/bridge/FoTokGifEncoder$ColorBox; Ldev/fotok/bridge/FoTokGifEncoder$ColorPoint; Ldev/fotok/bridge/FoTokGifEncoder$Palette; Ldev/fotok/bridge/FoTokVideoEncoder; Ldev/fotok/bridge/FoTokVideoEncoder$EncoderState; appendDownloadAction start wrap attach Landroid/provider/MediaStore$Images$Media; Landroid/provider/MediaStore$Video$Media; Landroid/graphics/Bitmap$CompressFormat; Landroid/media/MediaCodec; Landroid/media/MediaMuxer; Lcom/ss/android/ugc/aweme/base/model/UrlModel; getUrlList Sticker CDN candidate failed fotok.sticker.animated_format fotok.sticker.download_format fotok.sticker.static_format GIF89a FoTokNativeJsonActions.java Ldev/fotok/bridge/FoTokNativeJsonActions; appendCommentAction appendMessageAction copy_comment_json fotok.comment.v1 LX/16VK; LX/1Gz6; LX/1Gyz; Lkotlin/jvm/functions/Function1; Ldev/fotok/bridge/FoTokMediaVariant; Ldev/fotok/bridge/FoTokMediaQualityClick; Ldev/fotok/bridge/FoTokMediaDownloader$1; Ldev/fotok/bridge/FoTokMediaDownloader$1$0; Ldev/fotok/bridge/FoTokMediaDownloader; Ldev/fotok/bridge/FoTokMediaDownloadTask; Ldev/fotok/bridge/FoTokAvatarDownload; Ldev/fotok/bridge/FoTokAvatarDownloadClick; Ldev/fotok/bridge/FoTokAvatarAttachRunnable; Ldev/fotok/bridge/FoTokMediaLongPressAction; Ldev/fotok/bridge/FoTokMediaLongPressMenu; Ldev/fotok/bridge/FoTokMediaShareActions; appendActions restoreFilteredActions Lcom/bytedance/tux/sheet/actionsheet/TuxActionSheet; Landroid/provider/MediaStore$Video$Media; Landroid/provider/MediaStore$Audio$Media; fotok.download.ask_quality shouldAskVideoQuality LX/0KHF; showVideo downloadAudio downloadStory downloadBestStoryVideo downloadAvatar EnlargeAvatarActivity FoTokPrivacy.java Ldev/fotok/bridge/FoTokPrivacy; FoTokPrivacyUi.java Ldev/fotok/bridge/FoTokPrivacyUi; FoTokPrivacyOpenClick.java Ldev/fotok/bridge/FoTokPrivacyOpenClick; FoTokPrivacyActivitySuccess.java Ldev/fotok/bridge/FoTokPrivacyActivitySuccess; FoTokPrivacyReciprocal.java Ldev/fotok/bridge/FoTokPrivacyReciprocal; schedule Lkotlin/jvm/functions/Function0; FoTokPrivacyToggleClick.java Ldev/fotok/bridge/FoTokPrivacyToggleClick; privacyPage hideActivityStatus hideProfileViews hideReadReceipts hideStoryViews hideTyping setHideActivityStatus setHideProfileViews setHideReadReceipts setHideStoryViews setHideTyping message_read_status fotok.privacy.hide_profile_views fotok.privacy.hide_story_views"
-                    .as_bytes(),
-            ),
+            ("classes3.dex", bridge_fixture()),
             (
                 "classes4.dex",
                 b"CommentLongPressFragment$loadLongPressItems$2 Ldev/fotok/bridge/FoTokStickerDownloadMenu; appendDownloadAction CommentImageComponent$onStickerLongPress$1$1$1 Ldev/fotok/bridge/FoTokStickerDownloadPopup; wrap Ldev/fotok/bridge/FoTokNativeJsonActions; appendCommentAction MessageListLongPressAssem LX/1Dpp; LX/0BVO; appendMessageAction LX/0IIu; LX/0IDD; LX/0IKP; LX/17TG; fotokMode fotokMediaIconWhitelist fotok_download_video fotok_download_audio fotok_download_story Ldev/fotok/bridge/FoTokMediaLongPressAction; Ldev/fotok/bridge/FoTokMediaLongPressMenu; Ldev/fotok/bridge/FoTokMediaShareActions; appendActions restoreFilteredActions fotokBuildStockActions Ldev/fotok/bridge/FoTokMediaDownloader; showVideo downloadAudio downloadStory getIsTikTokStory",
@@ -3505,7 +3533,7 @@ Ldev/fotok/bridge/FoTokNativeJsonActions; appendMessageAction",
                 FOTOK_APP_ICON_ADAPTIVE,
             ),
         ];
-        for (name, content) in files {
+        for &(name, content) in files {
             writer
                 .start_file(name, SimpleFileOptions::default())
                 .expect("start APK entry");
@@ -3698,16 +3726,14 @@ Ldev/fotok/bridge/FoTokNativeJsonActions; appendMessageAction",
             let mut content = Vec::new();
             std::io::copy(&mut entry, &mut content).expect("read fixture entry");
             if entry.name() == target_name {
-                let marker_offset = content
-                    .windows(marker.len())
-                    .position(|candidate| candidate == marker)
-                    .unwrap_or_else(|| {
-                        panic!(
-                            "marker {:?} is missing from {target_name}",
-                            String::from_utf8_lossy(marker)
-                        )
-                    });
-                content.drain(marker_offset..marker_offset + marker.len());
+                let offsets: Vec<_> = memchr::memmem::find_iter(&content, marker).collect();
+                assert!(
+                    !offsets.is_empty(),
+                    "missing fixture marker in {target_name}: {marker:?}"
+                );
+                for offset in offsets {
+                    content[offset..offset + marker.len()].fill(b'_');
+                }
             }
             writer
                 .start_file(entry.name(), SimpleFileOptions::default())

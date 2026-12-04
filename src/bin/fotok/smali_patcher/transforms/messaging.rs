@@ -68,29 +68,37 @@ pub(in crate::smali_patcher) fn patch_fotok_message_json_capture(
 pub(in crate::smali_patcher) fn patch_fotok_message_media_info_capture(
     content: &str,
 ) -> Result<(String, usize)> {
-    const MEDIA_INFO_LOAD: &str = concat!(
-        "    iget-object v2, v4, Lcom/bytedance/im/core/proto/MessageBody;",
-        "->media_info_list:Ljava/util/List;"
-    );
-    const ATTACHMENT_ASSIGNMENT: &str = concat!(
-        "    invoke-virtual {v13, v0}, LX/0BVO;",
-        "->setAttachments(Ljava/util/List;)V"
-    );
-    const CAPTURE_CALL: &str = concat!(
-        "    invoke-static {v13, v2}, Ldev/fotok/bridge/FoTokMessageJson;",
-        "->captureMediaInfo(Ljava/lang/Object;Ljava/util/List;)V"
-    );
-
     if content.contains(MEDIA_INFO_CAPTURE_MARKER)
-        || !content.contains(MEDIA_INFO_LOAD)
-        || !content.contains(ATTACHMENT_ASSIGNMENT)
+        || !content.contains("->media_info_list:")
+        || !content.contains("LX/0BVO;->setAttachments(Ljava/util/List;)V")
     {
         return Ok((content.to_string(), 0));
     }
-
-    let capture =
-        format!("{ATTACHMENT_ASSIGNMENT}\n\n    {MEDIA_INFO_CAPTURE_MARKER}\n{CAPTURE_CALL}");
-    Ok((content.replacen(ATTACHMENT_ASSIGNMENT, &capture, 1), 1))
+    // Both versions retain the raw media list in v2 through the conversion.
+    // Capture it only at the setter immediately consuming that conversion result.
+    let conversion = Regex::new(concat!(
+        r"(?m)^[ ]*invoke-static \{v1, v0, v2\}, [^\n]+->LIZIZ\(Ljava/lang/String;Ljava/util/List;Ljava/util/List;\)Ljava/util/List;\s+",
+        r"move-result-object v0\s+invoke-virtual \{(v[0-9]+), v0\}, LX/0BVO;->setAttachments\(Ljava/util/List;\)V"
+    ))?;
+    for captures in conversion.captures_iter(content) {
+        let call = captures.get(0).expect("matched media conversion");
+        let method = content[..call.start()]
+            .rsplit(".method ")
+            .next()
+            .unwrap_or_default();
+        if !method.lines().any(|line| {
+            line.trim_start().starts_with("iget-object v2, ")
+                && line.ends_with(
+                    "Lcom/bytedance/im/core/proto/MessageBody;->media_info_list:Ljava/util/List;",
+                )
+        }) {
+            continue;
+        }
+        let mut patched = content.to_owned();
+        patched.insert_str(call.end(), &format!("\n\n    {MEDIA_INFO_CAPTURE_MARKER}\n    invoke-static {{{}, v2}}, Ldev/fotok/bridge/FoTokMessageJson;->captureMediaInfo(Ljava/lang/Object;Ljava/util/List;)V", &captures[1]));
+        return Ok((patched, 1));
+    }
+    Ok((content.to_owned(), 0))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_deleted_message_recall_row(
