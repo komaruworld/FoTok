@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
+import java.util.regex.Pattern;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -37,8 +38,9 @@ import org.json.JSONObject;
 /** Downloads a signed FoTok release and prepares a verified APK for PackageInstaller. */
 public final class FoTokOtaClient {
   public static final long AUTO_DOWNLOAD_LIMIT = 2_000_000L;
-  private static final String PAGES_URL = "https://komaruworld.github.io/fotok/ota/v1/";
-  private static final String ASSET_PATH = "/komaruworld/fotok/releases/download/";
+  private static final String PAGES_URL = "https://komaruworld.github.io/FoTok/ota/v1/";
+  private static final Pattern ASSET_PATH =
+      Pattern.compile("/(?i:komaruworld/FoTok)/releases/download/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+");
   private static final String PUBLIC_KEY = "__FOTOK_OTA_PUBLIC_KEY__";
   private static final String BUILD_ORDER = "__FOTOK_OTA_BUILD_ORDER__";
   private static final int BUFFER_SIZE = 64 * 1024;
@@ -513,8 +515,7 @@ public final class FoTokOtaClient {
   private static boolean isAssetUri(URI uri) {
     String path = uri.getRawPath();
     return isHttps(uri) && "github.com".equals(uri.getHost()) && uri.getRawQuery() == null
-        && path != null && path.startsWith(ASSET_PATH)
-        && path.substring(ASSET_PATH.length()).matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+        && path != null && ASSET_PATH.matcher(path).matches()
         && !path.contains("/../") && !path.contains("/./")
         && !path.endsWith("/..") && !path.endsWith("/.");
   }

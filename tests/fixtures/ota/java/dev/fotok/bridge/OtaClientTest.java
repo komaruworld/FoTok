@@ -100,14 +100,18 @@ public final class OtaClientTest {
     Method assetUri = FoTokOtaClient.class.getDeclaredMethod("isAssetUri", URI.class);
     assetUri.setAccessible(true);
     String releasePath = "/komaruworld/fotok/releases/download/";
-    if (!(boolean) assetUri.invoke(null, URI.create("https://github.com" + releasePath + "v1/a.apk"))) {
-      throw new AssertionError("Rejected repository release asset");
+    for (String repo : new String[] {"komaruworld/FoTok", "komaruworld/fotok"}) {
+      URI published = URI.create("https://github.com/" + repo + "/releases/download/v1/a.apk");
+      if (!(boolean) assetUri.invoke(null, published)) {
+        throw new AssertionError("Rejected repository release asset " + published);
+      }
     }
     for (String invalid : new String[] {
         "https://github.com" + releasePath + "tag/../other",
         "https://github.com" + releasePath + "tag/%2Fa.apk",
         "https://github.com" + releasePath + "tag/a.apk?token=foo",
         "https://github.com/komaruworld/other/releases/download/tag/a.apk",
+        "https://github.com/komaruworld/FoTok/RELEASES/download/tag/a.apk",
         "https://github.com@other.example" + releasePath + "tag/a.apk",
         "http://github.com" + releasePath + "tag/a.apk",
     }) {
