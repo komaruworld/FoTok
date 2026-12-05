@@ -84,7 +84,24 @@ fn migrated_classes_drive_planning_and_patching() {
     let smali = work.join("smali");
     fs::create_dir(&smali).unwrap();
     let host = smali.join("Like.smali");
-    fs::write(&host, ".class public Lnext/Like$View;\n.super Landroid/widget/ImageView;\n.method public final LJIIJ()V\n    .locals 2\n    invoke-virtual {p0}, Landroid/widget/ImageView;->getDrawable()Landroid/graphics/drawable/Drawable;\n    move-result-object v1\n    instance-of v0, v1, LX/00R6;\n    return-void\n.end method\n").unwrap();
+    fs::write(
+        &host,
+        r#".class public Lnext/Like$View;
+.super Landroid/widget/ImageView;
+.method public onDraw(Landroid/graphics/Canvas;)V
+    .registers 3
+    :try_start_0
+    invoke-super {p0, p1}, Landroid/widget/ImageView;->onDraw(Landroid/graphics/Canvas;)V
+    :try_end_4
+    .catch Ljava/lang/RuntimeException; {:try_start_0 .. :try_end_4} :catch_4
+    return-void
+    :catch_4
+    move-exception v0
+    throw v0
+.end method
+"#,
+    )
+    .unwrap();
     assert!(
         Command::new(binary)
             .env("FOTOK_CLASS_PROFILE", &profile)
@@ -95,8 +112,12 @@ fn migrated_classes_drive_planning_and_patching() {
             .success()
     );
     let patched = fs::read_to_string(host).unwrap();
-    assert!(patched.contains("instance-of v0, p1, LX/00R6;"));
-    assert!(patched.contains("FoTokAccentView;->applyCurrentLikeLottie("));
+    assert!(patched.contains("instance-of v0, v0, LX/00R6;"));
+    assert!(patched.contains("FoTokAccentView;->beginLikeFrame("));
+    assert_eq!(
+        patched.matches("FoTokAccentView;->endLikeFrame(").count(),
+        2
+    );
 
     fs::remove_file(&profile).unwrap();
     verified.push_str("LX/09TD; (split.apk!classes.dex#1)\tLother/View; (new.apk!classes.dex#3)\t0.99\tMatched\tverified: duplicate\n");

@@ -100,7 +100,7 @@ fn missing_inner_push_string_covers_both_48_notification_paths_without_clobberin
     assert_eq!(patched, expected);
     assert_eq!(
         patch_fotok_missing_inner_push_string(&patched).unwrap(),
-        (patched, 0)
+        (patched.as_ref().into(), 0)
     );
 }
 
@@ -112,7 +112,7 @@ fn missing_inner_push_string_preserves_unrelated_ids_and_mismatched_registers() 
     ] {
         assert_eq!(
             patch_fotok_missing_inner_push_string(&source).unwrap(),
-            (source, 0)
+            (source.as_str().into(), 0)
         );
     }
 }

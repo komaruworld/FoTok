@@ -1,3 +1,4 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Context, Result};
 
 use crate::class_profile::{STICKER_SHEET_47, STICKER_SHEET_48};
@@ -33,13 +34,13 @@ const STICKER_SHEET_DOWNLOAD_MARKER: &str = "# FOTOK_STICKER_SHEET_DOWNLOAD";
 const STICKER_SHEET_STATE_ANCHOR: &str =
     "    invoke-static/range {p2 .. p2}, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;";
 
-fn patch_fotok_sticker_sheet_download(
-    content: &str,
+fn patch_fotok_sticker_sheet_download<'a>(
+    content: &'a str,
     payload: &str,
     bridge_method: &str,
     load_image: &str,
     arguments: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let bind_header =
         format!(".method public final LIZ({payload}ZLjava/lang/String;Ljava/util/Map;)V");
     let (prefix, remainder) = content
@@ -55,7 +56,7 @@ fn patch_fotok_sticker_sheet_download(
     let existing_calls = body.matches(&bridge_call).count();
     let marker_count = body.matches(STICKER_SHEET_DOWNLOAD_MARKER).count();
     if existing_calls == 1 && marker_count <= 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if existing_calls != 0 || marker_count != 0 {
         anyhow::bail!(
@@ -81,7 +82,7 @@ fn patch_fotok_sticker_sheet_download(
     );
     let body = body.replacen(STICKER_SHEET_STATE_ANCHOR, &replacement, 1);
     Ok((
-        format!("{prefix}{bind_header}{body}\n.end method{suffix}"),
+        format!("{prefix}{bind_header}{body}\n.end method{suffix}").into(),
         1,
     ))
 }
@@ -115,11 +116,11 @@ fn comment_sticker_popup_field(content: &str) -> Result<String> {
     ))
 }
 
-fn patch_fotok_comment_sticker_download_popup(content: &str) -> Result<(String, usize)> {
+fn patch_fotok_comment_sticker_download_popup(content: &str) -> TransformResult<'_> {
     let anchor = "    iput-object v1, v0, LX/0L5J;->LJIIZILJ:Landroid/view/View;";
     if content.matches(anchor).count() == 2 {
         if content.matches(COMMENT_STICKER_POPUP_CALL).count() == 2 {
-            return Ok((content.to_owned(), 0));
+            return Ok((content.into(), 0));
         }
         if content.contains(COMMENT_STICKER_POPUP_CALL) {
             anyhow::bail!("partial 48.0.4 sticker popup hook");
@@ -128,7 +129,7 @@ fn patch_fotok_comment_sticker_download_popup(content: &str) -> Result<(String, 
         let replacement = format!(
             "    iget-object v2, v6, {field}\n\n    invoke-virtual {{v1}}, Landroid/view/View;->getContext()Landroid/content/Context;\n\n    move-result-object v3\n\n    invoke-static {{v1, v3, v2}}, {COMMENT_STICKER_POPUP_CALL}\n\n    move-result-object v1\n\n{anchor}"
         );
-        return Ok((content.replace(anchor, &replacement), 2));
+        return Ok((content.replace(anchor, &replacement).into(), 2));
     }
     let existing_calls = content.matches(COMMENT_STICKER_POPUP_CALL).count();
     if existing_calls == 1 {
@@ -138,7 +139,7 @@ fn patch_fotok_comment_sticker_download_popup(content: &str) -> Result<(String, 
                 "comment-sticker popup contains one wrapper call but {marker_count} hook markers"
             );
         }
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if existing_calls != 0 {
         anyhow::bail!(
@@ -171,7 +172,9 @@ fn patch_fotok_comment_sticker_download_popup(content: &str) -> Result<(String, 
         COMMENT_STICKER_POPUP_ANCHOR
     );
     Ok((
-        content.replacen(COMMENT_STICKER_POPUP_ANCHOR, &replacement, 1),
+        content
+            .replacen(COMMENT_STICKER_POPUP_ANCHOR, &replacement, 1)
+            .into(),
         1,
     ))
 }
@@ -282,7 +285,7 @@ fn sticker_download_add_registers(
 
 pub(in crate::smali_patcher) fn patch_fotok_comment_sticker_download(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.lines().next().is_some_and(|line| {
         [
             "GetStickerResp;",
@@ -299,7 +302,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_sticker_download(
     if content.starts_with(".class public final Lcom/ss/android/ugc/aweme/comment/longpresspanel/repo/CommentLongPressRepository;")
         && content.contains("LX/17VI;") {
         if content.matches(COMMENT_STICKER_DOWNLOAD_CALL).count() == 2 {
-            return Ok((content.to_owned(), 0));
+            return Ok((content.into(), 0));
         }
         let mut patched = content.to_owned();
         for key in COMMENT_STICKER_ACTION_KEYS {
@@ -308,7 +311,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_sticker_download(
             let offset = key_offset + patched[key_offset..].find(anchor).context("sticker repository list insertion missing")? + anchor.len();
             patched.insert_str(offset, &format!("\n\n    move-object/from16 v2, v53\n\n    invoke-static {{v5, v9, v6, v2}}, {COMMENT_STICKER_DOWNLOAD_CALL}"));
         }
-        return Ok((patched, 2));
+        return Ok((patched.into(), 2));
     }
     let mut lines = content.lines();
     if let Some(class) = lines
@@ -348,18 +351,18 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_sticker_download(
         return patch_fotok_comment_sticker_download_popup(content);
     }
     if !content.contains(COMMENT_STICKER_LONG_PRESS_COROUTINE) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !COMMENT_STICKER_ACTION_KEYS
         .iter()
         .all(|key| content.contains(&format!("\"{key}\"")))
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let existing_calls = content.matches(COMMENT_STICKER_DOWNLOAD_CALL).count();
     if existing_calls == COMMENT_STICKER_ACTION_KEYS.len() {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if existing_calls != 0 {
         anyhow::bail!(
@@ -423,13 +426,13 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_sticker_download(
     if content.ends_with('\n') {
         patched.push_str(line_ending);
     }
-    Ok((patched, COMMENT_STICKER_ACTION_KEYS.len()))
+    Ok((patched.into(), COMMENT_STICKER_ACTION_KEYS.len()))
 }
 
-fn patch_sticker_original_metadata(content: &str) -> Result<(String, usize)> {
+fn patch_sticker_original_metadata(content: &str) -> TransformResult<'_> {
     const CALL: &str = "Ldev/fotok/bridge/FoTokStickerOriginal;->remember(Ljava/util/List;)V";
     if content.contains(CALL) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let getter = regex::Regex::new(
         r"(?ms)^\.method public final getSticker(?:s|Sets|List)\(\)Ljava/util/List;\n.*?^\.end method",
@@ -447,7 +450,7 @@ fn patch_sticker_original_metadata(content: &str) -> Result<(String, usize)> {
             })
             .into_owned()
     });
-    Ok((patched.into_owned(), count))
+    Ok((patched, count))
 }
 
 const UNIFIED_STICKER_CELLS_PACKAGE: &str =
@@ -468,27 +471,27 @@ const UNIFIED_STICKER_MARKER: &str = "# FOTOK_UNIFIED_STICKER_SHEET_DOWNLOAD";
 /// from chats; the sheet lives in the df_im_bootfinish dynamic feature DEX.
 pub(in crate::smali_patcher) fn patch_fotok_unified_sticker_sheet_download(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let Some(class_descriptor) = content
         .lines()
         .find_map(|line| line.strip_prefix(".class "))
         .and_then(|declaration| declaration.split_whitespace().last())
     else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let Some(cell_name) = class_descriptor
         .strip_prefix(UNIFIED_STICKER_CELLS_PACKAGE)
         .and_then(|name| name.strip_suffix(';'))
     else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     if content.contains(UNIFIED_STICKER_MARKER) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     match cell_name {
         "PreviewCell" => patch_unified_sticker_preview_cell(content),
         "ActionCell" => patch_unified_sticker_action_cell(content, class_descriptor),
-        _ => Ok((content.to_string(), 0)),
+        _ => Ok((content.into(), 0)),
     }
 }
 
@@ -504,7 +507,7 @@ fn unified_sticker_bind_method(content: &str) -> Result<std::ops::Range<usize>> 
     Ok(start..end)
 }
 
-fn patch_unified_sticker_preview_cell(content: &str) -> Result<(String, usize)> {
+fn patch_unified_sticker_preview_cell(content: &str) -> TransformResult<'_> {
     let method = unified_sticker_bind_method(content)?;
     let preview_load = regex::Regex::new(&format!(
         r"(?m)^(?P<indent>[ \t]+)iget-object (?P<register>v\d+), [vp]\d+, LX/[^;]+;->[A-Za-z0-9_$]+:{}[ \t]*$",
@@ -529,13 +532,13 @@ fn patch_unified_sticker_preview_cell(content: &str) -> Result<(String, usize)> 
              {UNIFIED_STICKER_PREVIEW_CALL}"
         ),
     );
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
-fn patch_unified_sticker_action_cell(
-    content: &str,
+fn patch_unified_sticker_action_cell<'a>(
+    content: &'a str,
     class_descriptor: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let container_suffix = ":Landroid/widget/LinearLayout;";
     let container_fields = content
         .lines()
@@ -588,5 +591,5 @@ fn patch_unified_sticker_action_cell(
     patched.push_str(&content[..method.start]);
     patched.push_str(&patched_body);
     patched.push_str(&content[method.end..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }

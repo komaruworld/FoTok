@@ -43,7 +43,10 @@ fn all_bubbles_removes_whee_visibility_and_selection_gates_conditionally() {
         assert!(patched.contains("return-object p0\n    :fotok_bubbles_original"));
         assert!(patched.contains("const/4 v0, 0x0\n    return v0\n    :fotok_bubbles_original"));
         assert_eq!(patched.matches("FoTokBubbles;->isEnabled()Z").count(), 2);
-        assert_eq!(patch_fotok_all_bubbles(&patched).unwrap(), (patched, 0));
+        assert_eq!(
+            patch_fotok_all_bubbles(&patched).unwrap(),
+            (patched.as_ref().into(), 0)
+        );
     }
 }
 
@@ -53,7 +56,10 @@ fn all_bubbles_rejects_changed_catalog_and_ignores_unrelated_classes() {
     assert!(patch_fotok_all_bubbles(&source.replace("getCategoryFromId", "newGetter")).is_err());
     assert!(patch_fotok_all_bubbles(&source.replace(".registers 3", ".registers 2")).is_err());
     let unrelated = source.replace("resources/ChatCustomizeResourceHelper;", "Other;");
-    assert_eq!(patch_fotok_all_bubbles(&unrelated).unwrap(), (unrelated, 0));
+    assert_eq!(
+        patch_fotok_all_bubbles(&unrelated).unwrap(),
+        (unrelated.as_str().into(), 0)
+    );
 }
 
 #[test]

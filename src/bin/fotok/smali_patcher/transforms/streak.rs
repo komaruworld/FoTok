@@ -1,28 +1,29 @@
-use anyhow::{Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::bail;
 use regex::Regex;
 
 pub(in crate::smali_patcher) fn patch_story_streak_loading_dialog(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains(
         ".class public final Lcom/ss/android/ugc/aweme/story/streaks/StoryStreaksServiceImpl;",
     ) || !content.contains(".method public final LJI(Landroid/content/Context;)V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let Some(start_idx) = content.find(".method public final LJI(Landroid/content/Context;)V")
     else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let end_idx = match content[start_idx..].find(".end method") {
         Some(offset) => start_idx + offset + ".end method".len(),
-        None => return Ok((content.to_string(), 0)),
+        None => return Ok((content.into(), 0)),
     };
 
     let method_body = &content[start_idx..end_idx];
     if method_body.contains("StoryStreaksServiceImpl.LJI loading dialog skipped") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let replacement = r#".method public final LJI(Landroid/content/Context;)V
@@ -42,37 +43,37 @@ pub(in crate::smali_patcher) fn patch_story_streak_loading_dialog(
     patched.push_str(replacement);
     patched.push_str(&content[end_idx..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_open_edit_page_handler_streak_params(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains(
         ".class public final Lcom/ss/android/ugc/aweme/main/replace/OpenEditPageHandlerActivity;",
     ) || !content.contains(".method public final openVideoEdit()V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let Some(start_idx) = content.find(".method public final openVideoEdit()V") else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let end_idx = match content[start_idx..].find(".end method") {
         Some(offset) => start_idx + offset + ".end method".len(),
-        None => return Ok((content.to_string(), 0)),
+        None => return Ok((content.into(), 0)),
     };
 
     let method_body = &content[start_idx..end_idx];
     if method_body.contains("story_streak_data") && method_body.contains("story_streak_gif_path") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let open_call_pattern = Regex::new(
         r#"(?m)(?P<indent>\s*)invoke-virtual \{(?P<route>v\d+)\}, Lcom/bytedance/router/SmartRoute;->open\(\)V"#,
     )?;
     let Some(captures) = open_call_pattern.captures(method_body) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let full_match = captures.get(0).expect("open call capture");
     let indent = captures.name("indent").expect("indent capture").as_str();
@@ -169,7 +170,7 @@ pub(in crate::smali_patcher) fn patch_open_edit_page_handler_streak_params(
     patched.push_str(&patched_method);
     patched.push_str(&content[end_idx..]);
 
-    Ok((patched, 2))
+    Ok((patched.into(), 2))
 }
 
 const CHAT_LIST_SINGLE_CHAT_VH_CLASS: &str = concat!(
@@ -180,7 +181,7 @@ const CHAT_LIST_SINGLE_CHAT_BIND_METHOD: &str = ".method public final e8(LX/0BcL
 
 pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(CHAT_LIST_SINGLE_CHAT_VH_CLASS)
         || content.contains(".class public abstract Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH;") {
         return patch_fotok_streak_chat_list_vo_bind(content);
@@ -194,12 +195,12 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind(
         || content.contains(".method public W5(LX/1RG2;I)V")
         || content.contains(".method public final K5(LX/0CcB;I)V"))
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if content.contains("FoTokStreakScheduler;->recordSession")
         && content.contains("FoTokStreakAuto;->checkAndSendById")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if content.contains(".method public final K5(LX/0CcB;I)V") {
         let (patched, replacements) = patch_fotok_streak_session_bind_4623(content)?;
@@ -236,14 +237,14 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind(
         r#"(?s)(?P<method>\.method public final (?:S5\(LX/1RG2;\)Z|P5\(LX/1RG2;\)Z)\s+\.registers\s+\d+.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
     let conversation_id_pattern = Regex::new(
         r#"(?m)(?P<needle>\s*invoke-virtual \{v6\}, LX/(?:0kJ4|1Imo|0ycp);->getConversationId\(\)Ljava/lang/String;\n\n\s*move-result-object v9)"#,
     )?;
     let Some(conversation_id_match) = conversation_id_pattern.find(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let insertion = r#"
@@ -270,21 +271,21 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 // Records single-chat sessions bound by the chat list introduced in 47.1.3.
-fn patch_fotok_streak_chat_list_vo_bind(content: &str) -> Result<(String, usize)> {
+fn patch_fotok_streak_chat_list_vo_bind(content: &str) -> TransformResult<'_> {
     const MARKER: &str = "# FOTOK_STREAK_SESSION_BIND";
     if content.contains(MARKER) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let method_pattern = Regex::new(&format!(
         r"(?m)^{}\n    \.registers (?P<registers>\d+)\n",
         regex::escape(CHAT_LIST_SINGLE_CHAT_BIND_METHOD)
     ))?;
     let Some(captures) = method_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let registers: usize = captures["registers"].parse()?;
     // p0, p1 and p2 occupy three registers; the hook needs two locals.
@@ -322,28 +323,28 @@ fn patch_fotok_streak_chat_list_vo_bind(content: &str) -> Result<(String, usize)
     patched.push_str(&content[..entry.end()]);
     patched.push_str(&injection);
     patched.push_str(&content[entry.end()..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_4623(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method public final K5\(LX/0CcB;I\)V\s+\.registers 25.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
     if !method.contains("move-object/from16 v3, p0") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let session_id_pattern = Regex::new(
         r#"(?m)(?P<needle>\s*invoke-interface \{v1\}, LX/1RG2;->getSessionId\(\)Ljava/lang/String;\n\n\s*move-result-object v4)(?P<consumer>\n\n\s*invoke-interface \{v6, v5, v4\}, LX/0Bk6;->LIZ\(Ljava/lang/String;Ljava/lang/String;\)LX/0Bk6;)"#,
     )?;
     let Some(session_id_captures) = session_id_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let session_id_match = session_id_captures
         .name("needle")
@@ -372,24 +373,24 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_4623(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_g5(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method public final G5\(LX/1RG2;\)Z\s+\.registers\s+\d+.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
     let session_id_pattern = Regex::new(
         r#"(?m)(?P<needle>\s*invoke-interface \{v3\}, LX/1RG2;->getSessionId\(\)Ljava/lang/String;\n\n\s*move-result-object v0)"#,
     )?;
     let Some(session_id_match) = session_id_pattern.find(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let insertion = r#"
@@ -417,23 +418,23 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_g5(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_w5(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method_pattern = Regex::new(
         r#"(?s)(?P<header>\.method public W5\(LX/1RG2;I\)V\s+\.registers\s+\d+)(?P<body>.*?\.end method)"#,
     )?;
     let Some(captures) = method_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let Some(method_match) = captures.get(0) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let Some(header_match) = captures.name("header") else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let insertion = r#"
@@ -472,24 +473,24 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_w5(
     patched.push_str(&content[insert_at..method_match.end()]);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_session_id(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method public final P5\(LX/1RG2;\)Z\s+\.registers\s+\d+.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
     let session_id_pattern = Regex::new(
         r#"(?m)(?P<needle>\s*invoke-interface \{v3\}, LX/1RG2;->getSessionId\(\)Ljava/lang/String;\n\n\s*move-result-object v0)"#,
     )?;
     let Some(session_id_match) = session_id_pattern.find(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let insertion = r#"
@@ -517,23 +518,23 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_session_id(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_current(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method_pattern = Regex::new(
         r#"(?s)(?P<header>\.method public c6\(LX/1RG2;I\)V\s+\.registers\s+\d+)(?P<body>.*?\.end method)"#,
     )?;
     let Some(captures) = method_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let Some(method_match) = captures.get(0) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let Some(header_match) = captures.name("header") else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let insertion = r#"
@@ -572,5 +573,5 @@ pub(in crate::smali_patcher) fn patch_fotok_streak_session_bind_current(
     patched.push_str(&content[insert_at..method_match.end()]);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }

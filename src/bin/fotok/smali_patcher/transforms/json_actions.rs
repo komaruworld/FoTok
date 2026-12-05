@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 
 const COMMENT_ACTION_CALL: &str = concat!(
     "Ldev/fotok/bridge/FoTokNativeJsonActions;->appendCommentAction(",
@@ -26,27 +26,27 @@ const MESSAGE_LONG_PRESS_METHOD: &str = ".method public final EF1(LX/1Dpp;)V";
 
 pub(in crate::smali_patcher) fn patch_fotok_native_json_actions(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(COMMENT_LONG_PRESS_COROUTINE) {
         return patch_comment_action(content);
     }
     if content.contains(MESSAGE_LONG_PRESS_CLASS) {
         return patch_message_action(content);
     }
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-fn patch_comment_action(content: &str) -> Result<(String, usize)> {
+fn patch_comment_action(content: &str) -> TransformResult<'_> {
     if !content.contains(COMMENT_LONG_PRESS_FRAGMENT_CLASS)
         || !content.contains(COMMENT_ADAPTER_ANCHOR)
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let call_count = content.matches(COMMENT_ACTION_CALL).count();
     let marker_count = content.matches(COMMENT_ACTION_MARKER).count();
     if call_count == 1 && marker_count <= 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if call_count != 0 || marker_count != 0 {
         anyhow::bail!(
@@ -75,10 +75,15 @@ fn patch_comment_action(content: &str) -> Result<(String, usize)> {
         ),
         COMMENT_ACTION_MARKER, COMMENT_ACTION_CALL, COMMENT_ADAPTER_ANCHOR
     );
-    Ok((content.replacen(COMMENT_ADAPTER_ANCHOR, &replacement, 1), 1))
+    Ok((
+        content
+            .replacen(COMMENT_ADAPTER_ANCHOR, &replacement, 1)
+            .into(),
+        1,
+    ))
 }
 
-fn patch_message_action(content: &str) -> Result<(String, usize)> {
+fn patch_message_action(content: &str) -> TransformResult<'_> {
     if !content.contains(MESSAGE_LONG_PRESS_METHOD) {
         anyhow::bail!("message long-press class is missing EF1(LX/1Dpp;)V");
     }
@@ -86,7 +91,7 @@ fn patch_message_action(content: &str) -> Result<(String, usize)> {
     let call_count = content.matches(MESSAGE_ACTION_CALL).count();
     let marker_count = content.matches(MESSAGE_ACTION_MARKER).count();
     if call_count == 1 && marker_count <= 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if call_count != 0 || marker_count != 0 {
         anyhow::bail!(
@@ -99,7 +104,7 @@ fn patch_message_action(content: &str) -> Result<(String, usize)> {
         let replacement = format!(
             "    iget-object v8, v1, LX/1Dpp;->LIZ:Landroid/view/View;\n\n    iget-object v9, v1, LX/1Dpp;->LIZIZ:LX/0BVO;\n\n    invoke-static {{v2, v8, v9}}, {MESSAGE_ACTION_CALL}\n\n{current_sink}"
         );
-        return Ok((content.replacen(current_sink, &replacement, 1), 1));
+        return Ok((content.replacen(current_sink, &replacement, 1).into(), 1));
     }
 
     let sink_count = content.matches(MESSAGE_ACTION_SINK).count();
@@ -117,5 +122,10 @@ fn patch_message_action(content: &str) -> Result<(String, usize)> {
         ),
         MESSAGE_ACTION_MARKER, MESSAGE_ACTION_CALL, MESSAGE_ACTION_SINK
     );
-    Ok((content.replacen(MESSAGE_ACTION_SINK, &replacement, 1), 1))
+    Ok((
+        content
+            .replacen(MESSAGE_ACTION_SINK, &replacement, 1)
+            .into(),
+        1,
+    ))
 }

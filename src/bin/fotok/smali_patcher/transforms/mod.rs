@@ -7,11 +7,13 @@ mod comments;
 mod compatibility;
 mod content_controls;
 mod downloads;
+mod dynamic_colors;
 mod external_links;
 mod feature_flags;
 mod feed;
 mod google_auth;
 mod json_actions;
+mod message_time;
 mod messaging;
 mod network;
 mod notifications;
@@ -34,6 +36,8 @@ mod wallpaper;
 
 #[cfg(test)]
 mod tests;
+
+use std::borrow::Cow;
 
 use anyhow::{Context, Result};
 
@@ -71,7 +75,21 @@ pub(in crate::smali_patcher) use wallpaper::*;
 
 const ENABLE_RSS_INBOX_SURFACE_PATCHES: bool = true;
 
-type PatchFunction = fn(&str) -> Result<(String, usize)>;
+type TransformResult<'a> = Result<(Cow<'a, str>, usize)>;
+type PatchFunction = fn(&str) -> TransformResult<'_>;
+
+// A borrowed result retains the entire input. Keep its original owner when chaining rules.
+fn chain_patch<'a>(
+    (text, count): (Cow<'a, str>, usize),
+    next: impl FnOnce(&str) -> TransformResult<'_>,
+) -> TransformResult<'a> {
+    let (result, added) = next(&text)?;
+    let result = match result {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(changed) => Cow::Owned(changed),
+    };
+    Ok((result, count + added))
+}
 
 pub(crate) struct PatchOutcome {
     pub content: String,
@@ -81,7 +99,7 @@ pub(crate) struct PatchOutcome {
 
 trait SmaliTransform {
     fn name(&self) -> &'static str;
-    fn apply(&self, content: &str) -> Result<(String, usize)>;
+    fn apply<'a>(&self, content: &'a str) -> TransformResult<'a>;
 }
 
 struct RegexTransform;
@@ -91,7 +109,7 @@ impl SmaliTransform for RegexTransform {
         "baseline regex rules"
     }
 
-    fn apply(&self, content: &str) -> Result<(String, usize)> {
+    fn apply<'a>(&self, content: &'a str) -> TransformResult<'a> {
         Ok(regex::apply_regex_rules(content))
     }
 }
@@ -112,7 +130,7 @@ impl SmaliTransform for FunctionTransform {
         self.name
     }
 
-    fn apply(&self, content: &str) -> Result<(String, usize)> {
+    fn apply<'a>(&self, content: &'a str) -> TransformResult<'a> {
         (self.function)(content)
     }
 }
@@ -128,6 +146,10 @@ impl PatchPipeline {
             transform(
                 "respect system brightness",
                 appearance::patch_window_brightness,
+            ),
+            transform(
+                "apply Android wallpaper colors",
+                dynamic_colors::patch_fotok_dynamic_colors,
             ),
             transform("remove obsolete stats hooks", remove_obsolete_stats_hooks),
             transform("override count getters", patch_fotok_count_getters),
@@ -276,6 +298,7 @@ impl PatchPipeline {
                 "capture message media info",
                 patch_fotok_message_media_info_capture,
             ),
+            transform("display message time", message_time::patch_message_time),
             transform("capture message JSON", patch_fotok_message_json_capture),
             transform(
                 "restore recalled direct messages",
@@ -317,6 +340,10 @@ impl PatchPipeline {
                     "respect system brightness",
                     appearance::patch_window_brightness,
                 ),
+                transform(
+                    "apply Android wallpaper colors",
+                    dynamic_colors::patch_fotok_dynamic_colors,
+                ),
                 transform("install privacy guards", patch_fotok_privacy_guards),
                 transform(
                     "add unified sticker sheet download",
@@ -356,7 +383,7 @@ impl PatchPipeline {
             if transform_replacements == 0 {
                 continue;
             }
-            patched_content = candidate;
+            patched_content = candidate.into_owned();
             replacements += transform_replacements;
             applied.push((transform.name(), transform_replacements));
         }

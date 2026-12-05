@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 use regex::Regex;
@@ -16,8 +17,8 @@ impl Rule {
     }
 }
 
-pub(in crate::smali_patcher) fn apply_regex_rules(content: &str) -> (String, usize) {
-    let mut patched_content = content.to_owned();
+pub(in crate::smali_patcher) fn apply_regex_rules(content: &str) -> (Cow<'_, str>, usize) {
+    let mut patched_content = Cow::Borrowed(content);
     let mut replacements = 0;
     for rule in regex_rules() {
         let matches = rule.pattern.find_iter(&patched_content).count();
@@ -28,7 +29,8 @@ pub(in crate::smali_patcher) fn apply_regex_rules(content: &str) -> (String, usi
         patched_content = rule
             .pattern
             .replace_all(&patched_content, rule.replacement)
-            .into_owned();
+            .into_owned()
+            .into();
     }
 
     (patched_content, replacements)

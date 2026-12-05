@@ -1,9 +1,8 @@
-use anyhow::{Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::bail;
 use regex::Regex;
 
-pub(in crate::smali_patcher) fn patch_fotok_avatar_activity(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_avatar_activity(content: &str) -> TransformResult<'_> {
     let target = ["EnlargeAvatarActivity", "EnlargeAvatarOptActivity"]
         .iter()
         .any(|name| {
@@ -12,7 +11,7 @@ pub(in crate::smali_patcher) fn patch_fotok_avatar_activity(
             ))
         });
     if !target {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let pattern = Regex::new(
         r"(?ms)^\.method public final (onResume\(\)|onWindowFocusChanged\(Z\))V\n.*?^\.end method$",
@@ -52,5 +51,5 @@ pub(in crate::smali_patcher) fn patch_fotok_avatar_activity(
         );
         replacements += 1;
     }
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }

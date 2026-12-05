@@ -1,4 +1,5 @@
-use anyhow::{Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::bail;
 use regex::Regex;
 
 const FILTER_CALL: &str = concat!(
@@ -17,7 +18,7 @@ const NOTICE_RESPONSE_FIELD: &str = concat!(
 
 pub(in crate::smali_patcher) fn patch_fotok_notification_like_lists(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.starts_with(
         ".class public final Lcom/ss/android/ugc/awemepushlib/manager/MessageShowHandler;",
     ) && content.contains("LJIJJLI(Landroid/content/Context;LX/1U19;")
@@ -25,7 +26,7 @@ pub(in crate::smali_patcher) fn patch_fotok_notification_like_lists(
         return patch_push_display(content);
     }
     if !content.contains(NOTICE_ITEMS_FIELD) && !content.contains(NOTICE_RESPONSE_FIELD) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let item_read_pattern = Regex::new(concat!(
@@ -58,7 +59,7 @@ pub(in crate::smali_patcher) fn patch_fotok_notification_like_lists(
         bail!("notification-items target contains a partial or misplaced FoTok filter");
     }
     if injections.is_empty() {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let replacement_count = injections.len();
@@ -74,10 +75,10 @@ pub(in crate::smali_patcher) fn patch_fotok_notification_like_lists(
         cursor = offset;
     }
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacement_count))
+    Ok((patched.into(), replacement_count))
 }
 
-fn patch_push_display(content: &str) -> Result<(String, usize)> {
+fn patch_push_display(content: &str) -> TransformResult<'_> {
     let header = ".method public static LJIJJLI(Landroid/content/Context;LX/1U19;ZILandroid/app/Notification;Landroid/graphics/Bitmap;Landroid/graphics/Bitmap;Landroid/content/Intent;LX/1U1W;)Z\n    .registers 29\n";
     let call = "Ldev/fotok/bridge/FoTokNoticeRules;->hidePush(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z";
     let Some((before, tail)) = content.split_once(header) else {
@@ -87,7 +88,7 @@ fn patch_push_display(content: &str) -> Result<(String, usize)> {
         bail!("unterminated push display method");
     };
     if body.contains(call) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     if !body.contains("realNotify") || !body.contains("LIZJ(ILandroid/app/Notification;)V") {
         bail!("48.0.4 push display path changed");
@@ -120,7 +121,7 @@ fn patch_push_display(content: &str) -> Result<(String, usize)> {
     :fotok_show_push
 "#
     );
-    Ok((format!("{before}{header}{guard}{tail}"), 1))
+    Ok((format!("{before}{header}{guard}{tail}").into(), 1))
 }
 
 fn notification_filter_injection(indent: &str, register: &str) -> String {

@@ -1,9 +1,7 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::Regex;
 
-pub(in crate::smali_patcher) fn patch_fotok_count_getters(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_count_getters(content: &str) -> TransformResult<'_> {
     const STATISTICS_CLASS: &str = "Lcom/ss/android/ugc/aweme/feed/model/AwemeStatistics;";
     const COMMENT_CLASS: &str = "Lcom/ss/android/ugc/aweme/comment/model/Comment;";
 
@@ -19,30 +17,29 @@ pub(in crate::smali_patcher) fn patch_fotok_count_getters(
         ] {
             let (next, group_replacements) =
                 patch_count_getter_group(&patched, getter_names, "J", true, override_method)?;
-            patched = next;
+            if group_replacements > 0 {
+                patched = next.into_owned();
+            }
             replacements += group_replacements;
         }
-        return Ok((patched, replacements));
+        return Ok((patched.into(), replacements));
     }
     if !declares_smali_class(content, COMMENT_CLASS) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
-    let (patched, like_replacements) =
-        patch_count_getter_group(content, "getDiggCount", "I", false, "likes")?;
-    let (patched, reply_replacements) =
-        patch_count_getter_group(&patched, "getReplyCount", "I", false, "replies")?;
-    let (patched, total_replacements) =
-        patch_count_getter_group(&patched, "getReplyCommentTotal", "J", true, "replies")?;
-    Ok((
-        patched,
-        like_replacements + reply_replacements + total_replacements,
-    ))
+    let likes = patch_count_getter_group(content, "getDiggCount", "I", false, "likes")?;
+    let replies = super::chain_patch(likes, |text| {
+        patch_count_getter_group(text, "getReplyCount", "I", false, "replies")
+    })?;
+    super::chain_patch(replies, |text| {
+        patch_count_getter_group(text, "getReplyCommentTotal", "J", true, "replies")
+    })
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_zero_count_labels(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     const DIGG_CLASS: &str = "Lcom/ss/android/ugc/aweme/feed/assem/digg/VideoDiggVM;";
     const FAVORITE_CLASS: &str = "Lcom/ss/android/ugc/aweme/feed/favorite/VideoFavoriteVM;";
     const ZERO_COUNT_MARKER: &str = "# FOTOK_ZERO_COUNT_PREFERENCE";
@@ -52,7 +49,7 @@ pub(in crate::smali_patcher) fn patch_fotok_zero_count_labels(
     } else if declares_smali_class(content, FAVORITE_CLASS) {
         "fotok.hide_count.saves"
     } else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let method_pattern = Regex::new(
@@ -75,7 +72,7 @@ pub(in crate::smali_patcher) fn patch_fotok_zero_count_labels(
             && method_text.contains("const-string v0, \"\"")
             && method_text.contains("const-string v0, \"0\"");
         if is_complete {
-            return Ok((content.to_string(), 0));
+            return Ok((content.into(), 0));
         }
         anyhow::bail!("zero-count preference hook is incomplete");
     }
@@ -114,7 +111,7 @@ pub(in crate::smali_patcher) fn patch_fotok_zero_count_labels(
     );
     let mut patched = content.to_string();
     patched.replace_range(method.range(), &replacement);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn declares_smali_class(content: &str, descriptor: &str) -> bool {
@@ -123,13 +120,13 @@ pub(in crate::smali_patcher) fn declares_smali_class(content: &str, descriptor: 
         .any(|line| line.starts_with(".class ") && line.ends_with(descriptor))
 }
 
-pub(in crate::smali_patcher) fn patch_count_getter_group(
-    content: &str,
+pub(in crate::smali_patcher) fn patch_count_getter_group<'a>(
+    content: &'a str,
     getter_names: &str,
     return_type: &str,
     wide: bool,
     override_method: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let method_pattern = Regex::new(&format!(
         r"(?ms)(?P<method>^\.method[^\n]*\b(?:{})\(\){}\s*\n.*?^\.end method)",
         getter_names,
@@ -202,16 +199,16 @@ pub(in crate::smali_patcher) fn patch_count_getter_group(
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_comment_item_lists(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     const CLASS_DESCRIPTOR: &str = "Lcom/ss/android/ugc/aweme/comment/model/CommentItemList;";
     const ITEMS_FIELD: &str =
         "Lcom/ss/android/ugc/aweme/comment/model/CommentItemList;->items:Ljava/util/List;";
@@ -219,7 +216,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_item_lists(
         "Ldev/fotok/bridge/FoTokCommentFilter;->filterList(Ljava/util/List;)Ljava/util/List;";
 
     if !content.contains(ITEMS_FIELD) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let (patched, read_replacements) =
@@ -240,8 +237,8 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_item_lists(
         regex::escape(ITEMS_FIELD)
     ))?;
 
-    let (patched, setter_replacements) =
-        patch_comment_item_list_methods(&patched, &setter_pattern, FILTER_CALL, |method| {
+    super::chain_patch((patched, read_replacements), |text| {
+        patch_comment_item_list_methods(text, &setter_pattern, FILTER_CALL, |method| {
             setter_write_pattern.captures(method).map(|captures| {
                 let matched = captures.get(0).expect("setter write capture");
                 let indent = captures.name("indent").expect("indent capture").as_str();
@@ -255,18 +252,17 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_item_lists(
                 );
                 (matched.start(), injection)
             })
-        })?;
-
-    Ok((patched, read_replacements + setter_replacements))
+        })
+    })
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_comment_timestamps(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     const HOST: &str = "Lcom/ss/android/ugc/aweme/commentv2/commentlist/powercell/BaseCommentCell;";
     const BRIDGE: &str = "Ldev/fotok/bridge/FoTokCommentTime;->format";
     if !declares_smali_class(content, HOST) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
 
     // Keep the stock register list. The Comment register can hold a boolean by this point.
@@ -311,14 +307,51 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_timestamps(
         }
     }
     anyhow::ensure!(!patched.contains("Ldev/fotok/bridge/FoTokCommentTime;->format(Ljava/lang/String;Lcom/ss/android/ugc/aweme/comment/model/Comment;)"), "obsolete comment timestamp hook in input");
-    Ok((patched, replacements))
+    super::chain_patch(
+        (patched.into(), replacements),
+        patch_comment_timestamp_layout,
+    )
 }
 
-pub(in crate::smali_patcher) fn patch_comment_item_list_field_reads(
+pub(in crate::smali_patcher) fn patch_comment_timestamp_layout(
     content: &str,
+) -> TransformResult<'_> {
+    const SET_LAYOUT_TEXT: &str = "Ldev/fotok/bridge/FoTokCommentTimeLayout;->setText(Landroid/widget/TextView;Ljava/lang/CharSequence;)V";
+    let methods = Regex::new(r"(?ms)^\.method public (?:U8|d9)\(IZ\)V[^\n]*\n.*?^\.end method")?;
+    let Some(method) = methods.find_iter(content).find(|method| {
+        method
+            .as_str()
+            .contains("Ldev/fotok/bridge/FoTokCommentTime;->format")
+    }) else {
+        return Ok((content.into(), 0));
+    };
+    let set_text = Regex::new(
+        r"(?m)^(\s*)invoke-(?:static|virtual) \{(v[78]), v0\}, (?:Ldev/fotok/bridge/FoTokVersionText;->setText\(Landroid/widget/TextView;Ljava/lang/CharSequence;\)|Landroid/widget/TextView;->setText\(Ljava/lang/CharSequence;\))V$",
+    )?;
+    let original = set_text.find_iter(method.as_str()).count();
+    let installed = method.as_str().matches(SET_LAYOUT_TEXT).count();
+    anyhow::ensure!(
+        original + installed == 2,
+        "expected two comment date views, found {}",
+        original + installed
+    );
+    if original == 0 {
+        return Ok((content.into(), 0));
+    }
+    let replacement = set_text.replace_all(
+        method.as_str(),
+        format!("${{1}}invoke-static {{${{2}}, v0}}, {SET_LAYOUT_TEXT}"),
+    );
+    let mut patched = content.to_owned();
+    patched.replace_range(method.range(), &replacement);
+    Ok((patched.into(), original))
+}
+
+pub(in crate::smali_patcher) fn patch_comment_item_list_field_reads<'a>(
+    content: &'a str,
     items_field: &str,
     filter_call: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let read_pattern = Regex::new(&format!(
         r#"^(?P<indent>\s*)iget-object\s+(?P<register>[vp]\d+),\s+[vp]\d+,\s+{}\s*$"#,
         regex::escape(items_field)
@@ -350,14 +383,14 @@ pub(in crate::smali_patcher) fn patch_comment_item_list_field_reads(
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let mut result = patched.join("\n");
     if content.ends_with('\n') {
         result.push('\n');
     }
-    Ok((result, replacements))
+    Ok((result.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn comment_filter_follows(
@@ -377,12 +410,12 @@ pub(in crate::smali_patcher) fn comment_filter_follows(
         && result_line.trim() == format!("move-result-object {register}")
 }
 
-pub(in crate::smali_patcher) fn patch_comment_item_list_methods<F>(
-    content: &str,
+pub(in crate::smali_patcher) fn patch_comment_item_list_methods<'a, F>(
+    content: &'a str,
     method_pattern: &Regex,
     filter_call: &str,
     find_injection: F,
-) -> Result<(String, usize)>
+) -> TransformResult<'a>
 where
     F: Fn(&str) -> Option<(usize, String)>,
 {
@@ -410,9 +443,9 @@ where
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }

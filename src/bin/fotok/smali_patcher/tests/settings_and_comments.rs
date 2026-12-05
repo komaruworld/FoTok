@@ -391,6 +391,43 @@ fn patch_fotok_comment_item_lists_is_idempotent() {
 }
 
 #[test]
+fn patch_comment_timestamp_layout_only_changes_both_date_views() {
+    let smali = r#".method public d9(IZ)V
+    .registers 14
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokCommentTime;->format(J)Ljava/lang/String;
+    invoke-virtual {v7, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    invoke-static {v7, v0}, Ldev/fotok/bridge/FoTokVersionText;->setText(Landroid/widget/TextView;Ljava/lang/CharSequence;)V
+    invoke-static {v9, v0}, Ldev/fotok/bridge/FoTokVersionText;->setText(Landroid/widget/TextView;Ljava/lang/CharSequence;)V
+    return-void
+.end method
+"#;
+
+    let (patched, replacements) =
+        super::super::transforms::patch_comment_timestamp_layout(smali).unwrap();
+    assert_eq!(replacements, 2);
+    assert_eq!(
+        patched.matches("FoTokCommentTimeLayout;->setText").count(),
+        2
+    );
+    assert!(patched.contains("{v9, v0}, Ldev/fotok/bridge/FoTokVersionText;->setText"));
+
+    let (reapplied, replacements) =
+        super::super::transforms::patch_comment_timestamp_layout(&patched).unwrap();
+    assert_eq!(replacements, 0);
+    assert_eq!(reapplied, patched);
+
+    let legacy = smali.replace("d9(IZ)V", "U8(IZ)V").replacen(
+        "invoke-static {v7, v0}",
+        "invoke-static {v8, v0}",
+        1,
+    );
+    let (patched, replacements) =
+        super::super::transforms::patch_comment_timestamp_layout(&legacy).unwrap();
+    assert_eq!(replacements, 2);
+    assert!(patched.contains("{v8, v0}, Ldev/fotok/bridge/FoTokCommentTimeLayout;->setText"));
+}
+
+#[test]
 fn patch_fotok_comment_timestamps_formats_both_current_comment_layouts() {
     let smali = comment_timestamp_cell_smali();
 

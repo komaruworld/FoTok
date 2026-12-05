@@ -54,7 +54,23 @@ pub(crate) fn verify_source(
     } else {
         let mut original = ZipArchive::new(File::open(source)?)?;
         if original.index_for_name("AndroidManifest.xml").is_some() {
-            verify_apk(&mut original, &mut built, abi, &mut coverage)?;
+            verify_dex_entries(&mut original, &mut built, false, &mut coverage)?;
+            if abi == "arm64-v8a"
+                && built
+                    .index_for_name("lib/armeabi-v7a/libfotok.so")
+                    .is_some()
+            {
+                super::verify_fused_camera_payload(&built, "armeabi-v7a")?;
+                let mut arm32_coverage = coverage.clone();
+                verify_modules(
+                    &mut original,
+                    &mut built,
+                    "armeabi-v7a",
+                    &mut arm32_coverage,
+                )?;
+                verify_coverage(&arm32_coverage).context("verify armeabi-v7a patch coverage")?;
+            }
+            verify_modules(&mut original, &mut built, abi, &mut coverage)?;
         } else {
             let splits: Vec<_> = original
                 .file_names()
@@ -132,8 +148,17 @@ fn verify_apk<S: Read + Seek, B: Read + Seek>(
     abi: &str,
     coverage: &mut Coverage,
 ) -> Result<()> {
-    let prefix = format!("lib/{abi}/libdex_");
     verify_dex_entries(source, built, false, coverage)?;
+    verify_modules(source, built, abi, coverage)
+}
+
+fn verify_modules<S: Read + Seek, B: Read + Seek>(
+    source: &mut ZipArchive<S>,
+    built: &mut ZipArchive<B>,
+    abi: &str,
+    coverage: &mut Coverage,
+) -> Result<()> {
+    let prefix = format!("lib/{abi}/libdex_");
     let modules: Vec<_> = source
         .file_names()
         .filter(|name| name.starts_with(&prefix) && name.ends_with(".so"))
@@ -185,7 +210,7 @@ fn verify_dex(
     packed: &[u8],
     dynamic: bool,
     coverage: &mut Coverage,
-    mut next_part: impl FnMut() -> Result<Vec<u8>>,
+    next_part: impl FnMut() -> Result<Vec<u8>>,
 ) -> Result<()> {
     let mut sources: Vec<_> = smali::class_sources(original)?.into_iter().collect();
     let threads = std::thread::available_parallelism()?.get().min(8);
@@ -227,8 +252,51 @@ fn verify_dex(
     if changes.is_empty() && original == packed {
         return Ok(());
     }
+    if !matches_single_dex(&sources, packed)? {
+        verify_assembled_parts(&sources, packed, &changes, next_part)?;
+    }
+    for (name, count) in changes.into_values().flatten() {
+        *coverage.entry(name).or_default() += count;
+    }
+    Ok(())
+}
+
+fn matches_single_dex(sources: &[(String, String)], packed: &[u8]) -> Result<bool> {
+    let actual = smali::class_sources(packed)?;
+    if actual.len() != sources.len() {
+        return Ok(false);
+    }
+    let mut different = Vec::new();
+    for (name, expected) in sources {
+        match actual.get(name) {
+            None => return Ok(false),
+            Some(body) if body != expected => different.push((name, expected)),
+            Some(_) => {}
+        }
+    }
+    if different.is_empty() {
+        return Ok(true);
+    }
+    // Patched sources can use symbolic labels and register aliases. Assemble
+    // just these classes first. Pool-dependent encodings may need the full DEX.
+    let Ok(normalized) = smali::assemble_sources(different.iter().copied().map(Ok)) else {
+        return Ok(false);
+    };
+    let normalized = smali::class_sources(&normalized)?;
+    Ok(normalized.len() == different.len()
+        && different
+            .iter()
+            .all(|&(name, _)| normalized.get(name) == actual.get(name)))
+}
+
+fn verify_assembled_parts(
+    sources: &[(String, String)],
+    packed: &[u8],
+    changes: &BTreeMap<String, Vec<(&'static str, usize)>>,
+    mut next_part: impl FnMut() -> Result<Vec<u8>>,
+) -> Result<()> {
     // Reassembly resolves label addresses, register aliases and DEX pool indices.
-    let parts = smali::assemble_parts(&sources)?;
+    let parts = smali::assemble_parts(sources)?;
     for (index, expected) in parts.iter().enumerate() {
         let additional;
         let packed = if index == 0 {
@@ -261,9 +329,6 @@ fn verify_dex(
             "unexpected additional classes in host DEX"
         );
     }
-    for (name, count) in changes.into_values().flatten() {
-        *coverage.entry(name).or_default() += count;
-    }
     Ok(())
 }
 
@@ -287,6 +352,21 @@ mod tests {
 
     fn dex(source: &str) -> Vec<u8> {
         smali::assemble_sources([Ok(("fixture", source))]).unwrap()
+    }
+
+    #[test]
+    fn verification_rejects_an_unrelated_instruction_change_or_extra_class() {
+        let body = ".class public LOriginal;\n.super Ljava/lang/Object;\n.method public static value()I\n    .registers 1\n    const/4 v0, 0x1\n    return v0\n.end method\n";
+        let source = dex(body);
+        let extra = ".class public LExtra;\n.super Ljava/lang/Object;\n";
+        let extra_class =
+            smali::assemble_sources([Ok(("original", body)), Ok(("extra", extra))]).unwrap();
+        for packed in [dex(&body.replace("0x1", "0x2")), extra_class] {
+            let result = verify_dex(&source, &packed, false, &mut Coverage::new(), || {
+                bail!("unexpected overflow")
+            });
+            assert!(result.is_err());
+        }
     }
 
     #[test]

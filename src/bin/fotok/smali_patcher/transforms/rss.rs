@@ -1,23 +1,24 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Result, bail};
 use regex::Regex;
 
 pub(in crate::smali_patcher) fn patch_fotok_rss_fake_message_registry(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains("FoTokRssFakeMsgProtocol;-><init>()V") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains("UnreadIndicatorFakeMsgProtocol;-><init>()V")
         || !content.contains("GoLiveFakeMsgProtocol;-><init>()V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let golive_pattern = Regex::new(
         r#"(?m)(?P<labels>^[ \t]*:catch_[0-9A-Za-z]+[ \t]*\n[ \t]*:try_start_[0-9A-Za-z]+[ \t]*\n)(?P<new_instance>[ \t]*new-instance v0, Lcom/ss/android/ugc/aweme/im/b2c/golive/GoLiveFakeMsgProtocol;)"#,
     )?;
     let Some(captures) = golive_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let matched = captures.get(0).expect("golive fake protocol capture");
     let labels = captures
@@ -57,29 +58,29 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_fake_message_registry(
     patched.push_str(&content[..matched.start()]);
     patched.push_str(&insertion);
     patched.push_str(&content[matched.end()..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_rss_fake_message_model_visible_list(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(
         "FoTokRssConversationBridge;->resolveVisibleMessages(Ljava/lang/String;Ljava/util/List;)Ljava/util/List;",
     ) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains(".class public final LX/1Dnz;")
         || !content.contains(".method public final LJI()Ljava/util/List;")
         || !content.contains("iput-object p3, p0, LX/1Dnz;->LIZLLL:Ljava/lang/String;")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let pattern = Regex::new(
         r"(?m)(    invoke-static \{(?P<list>v\d+), [^}]+\}, LX/035h;->LJJIIJ\(Ljava/util/List;ZLkotlin/jvm/functions/Function1;\)Z\n\n)    return-object (?P<returned>v\d+)",
     )?;
     let Some(captures) = pattern.captures(content) else {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     };
     let list = &captures["list"];
     if list != &captures["returned"] {
@@ -90,23 +91,23 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_fake_message_model_visible_list(
         "{}    invoke-virtual/range {{p0 .. p0}}, LX/1Dnz;->getConversationId()Ljava/lang/String;\n\n    move-result-object v0\n\n    invoke-static {{v0, {list}}}, Ldev/fotok/bridge/FoTokRssConversationBridge;->resolveVisibleMessages(Ljava/lang/String;Ljava/util/List;)Ljava/util/List;\n\n    move-result-object {list}\n\n    return-object {list}",
         &captures[1]
     );
-    Ok((content.replacen(matched.as_str(), &insertion, 1), 1))
+    Ok((content.replacen(matched.as_str(), &insertion, 1).into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_rss_fallback_conversation_list(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains("FoTokRssConversationBridge;->injectFallbackConversation") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains("Ljava/util/List;") || !content.contains("return-object") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains("Conversation")
         && !content.contains("conversation")
         && !content.contains("LX/0Bfh")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
@@ -166,41 +167,39 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_fallback_conversation_list(
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
-pub(in crate::smali_patcher) fn patch_fotok_rss_session_list(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_rss_session_list(content: &str) -> TransformResult<'_> {
     if content.contains("FoTokRssInboxBridge;->injectSessionRow") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains(".class public final LX/0Bcu;") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains("\"LX/0BcI;\"") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method\s+public final LIZJ\(Z\)Ljava/util/List;\s+\.registers\s+(?P<registers>\d+).*?\.end method)"#,
     )?;
     let Some(method_captures) = method_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method_match = method_captures.name("method").expect("method capture");
     let method = method_match.as_str();
     if !method.contains("\"LX/0BcI;\"") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let return_pattern = Regex::new(r#"(?m)(?P<indent>\s*)return-object\s+(?P<list>[vp]\d+)"#)?;
     let Some(return_captures) = return_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let return_match = return_captures.get(0).expect("return capture");
     let indent = return_captures
@@ -231,24 +230,24 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_session_list(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_rss_session_snapshot(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains("FoTokRssInboxBridge;->injectSessionRow") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains("VOSnapshotPlugin$afterPageRegistered$1") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method\s+public final invokeSuspend\(Ljava/lang/Object;\)Ljava/lang/Object;\s+\.registers\s+(?P<registers>\d+).*?\.end method)"#,
     )?;
     let Some(method_captures) = method_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method_match = method_captures.name("method").expect("method capture");
     let method = method_match.as_str();
@@ -264,7 +263,7 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_session_snapshot(
         r#"(?m)(?P<indent>\s*)iput-object\s+(?P<list>[vp]\d+),\s*(?P<owner>[vp]\d+),\s*LX/0Bcu;->LJJIIJ:Ljava/util/List;"#,
     )?;
     let Some(write_captures) = write_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let write_match = write_captures.get(0).expect("snapshot cache write capture");
     let indent = write_captures
@@ -297,26 +296,26 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_session_snapshot(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_rss_common_inbox_bridge(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains("FoTokRssInboxUiBridge;->injectSessionWrapper") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains(
         ".class public final Lcom/ss/android/ugc/aweme/im/core/chatlist/impl/engine/ChatListEngine;",
     ) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method public final LJIILL\(LX/0Bcu;Ljava/util/List;Ljava/util/List;ZLjava/lang/String;\)V\s+\.registers\s+\d+.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
 
@@ -324,7 +323,7 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_common_inbox_bridge(
         r#"(?m)(?P<indent>\s*)invoke-virtual/range \{v8 \.\. v13\}, Lcom/ss/android/ugc/aweme/im/core/chatlist/impl/engine/ChatListEngine;->LJJIZ\(LX/0Bcu;Ljava/util/Collection;Ljava/lang/String;ZZ\)V"#,
     )?;
     let Some(publish_captures) = publish_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let publish_match = publish_captures.get(0).expect("publish capture");
     let indent = publish_captures
@@ -355,31 +354,31 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_common_inbox_bridge(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_rss_inbox_fragment_view(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains("FoTokRssInboxView;->attachInboxRow") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains(".class public final Lcom/ss/android/ugc/aweme/inbox/v2/InboxFragmentV2;")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method\s+public final onViewCreated\(Landroid/view/View;Landroid/os/Bundle;\)V\s+\.registers\s+\d+.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
 
     let return_pattern = Regex::new(r#"(?m)(?P<indent>\s*)return-void"#)?;
     let Some(return_captures) = return_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let return_match = return_captures.get(0).expect("return capture");
     let indent = return_captures
@@ -402,7 +401,7 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_inbox_fragment_view(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn method_returns_conversation_list(method: &str) -> bool {

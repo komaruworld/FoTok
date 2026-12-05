@@ -1,11 +1,11 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::{Captures, Regex};
 
-pub(in crate::smali_patcher) fn patch_fotok_http_logger(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_http_logger(content: &str) -> TransformResult<'_> {
     if !content.contains(".class public Lorg/chromium/CronetClient;")
         || content.contains("FoTokHttpLogger;->wrap(Ljava/net/HttpURLConnection;)")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
@@ -35,13 +35,13 @@ pub(in crate::smali_patcher) fn patch_fotok_http_logger(content: &str) -> Result
         .into_owned();
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
-pub(in crate::smali_patcher) fn patch_fotok_ws_logger(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_ws_logger(content: &str) -> TransformResult<'_> {
     if content.contains("FoTokWsLogger;->logSend")
         || !content.contains(".class public final LX/03Pz;")
         || !content.contains(
@@ -51,20 +51,20 @@ pub(in crate::smali_patcher) fn patch_fotok_ws_logger(content: &str) -> Result<(
             "iput v0, p1, Lcom/bytedance/common/wschannel/model/WsChannelMsg;->channelId:I",
         )
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method public final LIZ\(Lcom/bytedance/common/wschannel/model/WsChannelMsg;\)V\s+\.registers 6.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
     let channel_id_store =
         "    iput v0, p1, Lcom/bytedance/common/wschannel/model/WsChannelMsg;->channelId:I";
     if method.matches(channel_id_store).count() != 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let patched_method = method.replacen(
@@ -80,5 +80,5 @@ pub(in crate::smali_patcher) fn patch_fotok_ws_logger(content: &str) -> Result<(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }

@@ -1,6 +1,6 @@
+use crate::smali_patcher::transforms::TransformResult;
 use std::sync::LazyLock;
 
-use anyhow::Result;
 use regex::Regex;
 
 use crate::class_profile::classes;
@@ -38,12 +38,12 @@ static TAG_LOOKUP: LazyLock<Regex> = LazyLock::new(|| {
 
 pub(in crate::smali_patcher) fn patch_fotok_profile_uid_copy_action(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(UID_ACTION) || !content.contains("->VERTICAL_NEW:") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let Some(class) = super::smali_class_descriptor(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let mut groups = PROFILE_MENU.captures_iter(content).filter(|group| {
         group["group"] == group["constructor"]
@@ -51,7 +51,7 @@ pub(in crate::smali_patcher) fn patch_fotok_profile_uid_copy_action(
             && group["layout"] == group["argument"]
     });
     let Some(group) = groups.next().filter(|_| groups.next().is_none()) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let start = group.get(0).expect("vertical menu group").start();
     let method_start = content[..start].rfind("\n.method ").unwrap_or(0);
@@ -62,7 +62,7 @@ pub(in crate::smali_patcher) fn patch_fotok_profile_uid_copy_action(
     if !method.contains(&user_load)
         || !method.contains("invoke-virtual {v7}, Lcom/ss/android/ugc/aweme/im/common/model/BaseContact;->getUid()Ljava/lang/String;")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let insertion = content[start..].find('\n').expect("group line end") + start + 1;
     let mut patched = content.to_owned();
@@ -75,23 +75,23 @@ pub(in crate::smali_patcher) fn patch_fotok_profile_uid_copy_action(
         ),
     );
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_chat_detail_copy_uid_title(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if super::smali_class_descriptor(content) != Some(CHAT_TEXT_ASSEM)
         || !content.contains("->setTitle(Ljava/lang/CharSequence;)V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let action = classes().resolve("LX/0nk1;");
     let mut tag_reads = TAG_LOOKUP.captures_iter(content).filter(|tag| {
         &tag["assem"] == CHAT_TEXT_ASSEM && &tag["result"] == action && &tag["owner"] == action
     });
     let Some(tag) = tag_reads.next().filter(|_| tag_reads.next().is_none()) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let tag_accessor = &tag["accessor"];
     let tag_read = tag.get(0).expect("UID tag read");
@@ -120,5 +120,5 @@ pub(in crate::smali_patcher) fn patch_fotok_chat_detail_copy_uid_title(
         replacements += 1;
     }
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }

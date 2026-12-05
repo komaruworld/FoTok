@@ -1,3 +1,4 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Result, bail};
 use regex::Regex;
 
@@ -19,9 +20,7 @@ const STORY_LABEL: &str = ":fotok_external_story_original";
 const STORY_PARAMETERS: &str = "Lcom/ss/android/ugc/aweme/sticker/data/InteractStickerStruct;";
 const STORY_STRING: &str = "\"external_website_security_pop_up_window_show\"";
 
-pub(in crate::smali_patcher) fn patch_fotok_external_links(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_external_links(content: &str) -> TransformResult<'_> {
     if ROUTER_STRINGS.iter().all(|marker| content.contains(marker)) {
         return patch_method_entry(
             content,
@@ -66,7 +65,7 @@ pub(in crate::smali_patcher) fn patch_fotok_external_links(
         return patch_spark_activity(content);
     }
 
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
 struct MethodTarget<'a> {
@@ -79,7 +78,7 @@ struct MethodTarget<'a> {
     parameter_registers: usize,
 }
 
-fn patch_method_entry(content: &str, target: MethodTarget<'_>) -> Result<(String, usize)> {
+fn patch_method_entry<'a>(content: &'a str, target: MethodTarget<'_>) -> TransformResult<'a> {
     let method_pattern = Regex::new(&format!(
         r"(?ms)^{}[ \t]*\r?\n.*?^\.end method[ \t]*\r?$",
         target.signature_pattern
@@ -105,7 +104,7 @@ fn patch_method_entry(content: &str, target: MethodTarget<'_>) -> Result<(String
     let method = method_match.as_str();
     validate_existing_hook(method, &target)?;
     if method.contains(target.marker) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     ensure_v0_local(method, target.parameter_registers, target.description)?;
 
@@ -119,10 +118,13 @@ fn patch_method_entry(content: &str, target: MethodTarget<'_>) -> Result<(String
     patched_method.push_str(&hook);
     patched_method.push_str(&method[entry..]);
 
-    Ok((replace_method(content, method_match, &patched_method), 1))
+    Ok((
+        replace_method(content, method_match, &patched_method).into(),
+        1,
+    ))
 }
 
-fn patch_spark_activity(content: &str) -> Result<(String, usize)> {
+fn patch_spark_activity(content: &str) -> TransformResult<'_> {
     let method_pattern = Regex::new(concat!(
         r"(?ms)^\.method[^\r\n]*\sonCreate\(Landroid/os/Bundle;\)V",
         r"[ \t]*\r?\n.*?^\.end method[ \t]*\r?$"
@@ -155,7 +157,7 @@ fn patch_spark_activity(content: &str) -> Result<(String, usize)> {
     };
     validate_existing_hook(method, &target)?;
     if method.contains(SPARK_ACTIVITY_MARKER) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     ensure_v0_local(method, target.parameter_registers, target.description)?;
 
@@ -181,7 +183,10 @@ fn patch_spark_activity(content: &str) -> Result<(String, usize)> {
     patched_method.push_str(&insertion);
     patched_method.push_str(&method[super_call.end()..]);
 
-    Ok((replace_method(content, method_match, &patched_method), 1))
+    Ok((
+        replace_method(content, method_match, &patched_method).into(),
+        1,
+    ))
 }
 
 fn validate_existing_hook(method: &str, target: &MethodTarget<'_>) -> Result<()> {

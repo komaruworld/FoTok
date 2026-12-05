@@ -16,7 +16,7 @@ fn v48_filters_push_before_display_and_patches_once() {
     );
     assert_eq!(
         patch_fotok_notification_like_lists(&patched).unwrap(),
-        (patched, 0)
+        (patched.as_ref().into(), 0)
     );
     assert!(
         patch_fotok_notification_like_lists(&input.replace("realNotify", "different method"))

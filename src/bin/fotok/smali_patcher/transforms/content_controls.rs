@@ -1,3 +1,4 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Result, bail};
 use regex::Regex;
 
@@ -32,9 +33,9 @@ const STICKER_SUGGESTION_MARKER: &str = "# FOTOK_HIDE_STICKER_SUGGESTIONS";
 
 pub(in crate::smali_patcher) fn patch_fotok_popular_search_queries(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains(POPULAR_SEARCH_CLASS) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(&format!(
@@ -58,7 +59,7 @@ pub(in crate::smali_patcher) fn patch_fotok_popular_search_queries(
     let bridge_call_count = content.matches(POPULAR_SEARCH_BRIDGE_CALL).count();
     let marker_count = content.matches(POPULAR_SEARCH_MARKER).count();
     if bridge_call_count == 1 && marker_count == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if bridge_call_count != 0 || marker_count != 0 {
         bail!("popular-search renderer contains a partial or misplaced FoTok guard");
@@ -91,12 +92,12 @@ pub(in crate::smali_patcher) fn patch_fotok_popular_search_queries(
     patched.push_str(&content[..method_match.start()]);
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_sticker_suggestions(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(COMMENT_STICKER_TRIGGER_CLASS) {
         return patch_comment_sticker_trigger(content);
     }
@@ -111,10 +112,10 @@ pub(in crate::smali_patcher) fn patch_fotok_sticker_suggestions(
     {
         return patch_dm_sticker_renderer(content);
     }
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-fn patch_comment_sticker_trigger(content: &str) -> Result<(String, usize)> {
+fn patch_comment_sticker_trigger(content: &str) -> TransformResult<'_> {
     if !content.contains(
         "Lcom/ss/android/ugc/aweme/comment/keyboard/keyboardv2/refactor/TypingStickerRecommendAssem;",
     ) {
@@ -141,7 +142,7 @@ fn patch_comment_sticker_trigger(content: &str) -> Result<(String, usize)> {
     }
     ensure_guard_state(content, method)?;
     if method.matches(STICKER_SUGGESTION_BRIDGE_CALL).count() == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let registers_pattern = Regex::new(r"(?m)^    \.registers (?P<count>\d+)\r?$")?;
@@ -170,7 +171,7 @@ fn patch_comment_sticker_trigger(content: &str) -> Result<(String, usize)> {
     ))
 }
 
-fn patch_dm_sticker_panel(content: &str) -> Result<(String, usize)> {
+fn patch_dm_sticker_panel(content: &str) -> TransformResult<'_> {
     if !content.contains("typing_recommendation_banner")
         || !content.contains("TypingRecommendationStickerDataVM;")
     {
@@ -191,7 +192,7 @@ fn patch_dm_sticker_panel(content: &str) -> Result<(String, usize)> {
     let method = method_match.as_str();
     ensure_guard_state(content, method)?;
     if method.matches(STICKER_SUGGESTION_BRIDGE_CALL).count() == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let super_pattern =
@@ -220,7 +221,7 @@ fn patch_dm_sticker_panel(content: &str) -> Result<(String, usize)> {
     ))
 }
 
-fn patch_dm_sticker_banner(content: &str) -> Result<(String, usize)> {
+fn patch_dm_sticker_banner(content: &str) -> TransformResult<'_> {
     if !content.contains("Lcom/bytedance/assem/arch/reused/ReusedUISlotAssem;")
         || !content.contains(
             "Lcom/ss/android/ugc/aweme/chatnotice/feature/suggestedstickers/\
@@ -245,7 +246,7 @@ fn patch_dm_sticker_banner(content: &str) -> Result<(String, usize)> {
     let method = method_match.as_str();
     ensure_guard_state(content, method)?;
     if method.matches(STICKER_SUGGESTION_BRIDGE_CALL).count() == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let registers_pattern = Regex::new(r"(?m)^    \.registers (?P<count>\d+)\r?$")?;
@@ -275,7 +276,7 @@ fn patch_dm_sticker_banner(content: &str) -> Result<(String, usize)> {
     ))
 }
 
-fn patch_dm_sticker_renderer(content: &str) -> Result<(String, usize)> {
+fn patch_dm_sticker_renderer(content: &str) -> TransformResult<'_> {
     if !content.contains(".super Landroid/widget/LinearLayout;")
         || !content.contains("Landroidx/lifecycle/GenericLifecycleObserver;")
         || !content.contains(
@@ -311,7 +312,7 @@ fn patch_dm_sticker_renderer(content: &str) -> Result<(String, usize)> {
     let method = method_match.as_str();
     ensure_guard_state(content, method)?;
     if method.matches(STICKER_SUGGESTION_BRIDGE_CALL).count() == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let registers_pattern = Regex::new(r"(?m)^    \.registers (?P<count>\d+)\r?$")?;
@@ -358,12 +359,12 @@ fn ensure_guard_state(content: &str, method: &str) -> Result<()> {
     bail!("sticker-suggestion target contains a partial or misplaced FoTok guard")
 }
 
-fn replace_method_with_insertion(
-    content: &str,
+fn replace_method_with_insertion<'a>(
+    content: &'a str,
     method_match: regex::Match<'_>,
     insertion_offset: usize,
     insertion: &str,
-) -> (String, usize) {
+) -> (std::borrow::Cow<'a, str>, usize) {
     let method = method_match.as_str();
     let mut patched_method = String::with_capacity(method.len() + insertion.len());
     patched_method.push_str(&method[..insertion_offset]);
@@ -374,5 +375,5 @@ fn replace_method_with_insertion(
     patched.push_str(&content[..method_match.start()]);
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
-    (patched, 1)
+    (patched.into(), 1)
 }

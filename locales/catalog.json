@@ -1,6 +1,9 @@
 {
   "schema_version": 2,
   "russian_source": [
+    "updates.check",
+    "messages.time.title",
+    "messages.time.description",
     "messages.bubbles.title",
     "messages.bubbles.description",
     "messages.bubbles.all",
@@ -59,6 +62,10 @@
     "appearance.app_icon.fotok_credit",
     "appearance.app_icon.title",
     "appearance.icons.title",
+    "appearance.wallpaper_colors.description",
+    "appearance.wallpaper_style.title",
+    "appearance.wallpaper_style.system",
+    "appearance.wallpaper_style.summary",
     "appearance.icons.setting_title",
     "news.rss.display_name",
     "news.fotok.description",

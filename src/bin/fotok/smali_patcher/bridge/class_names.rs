@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
+use aho_corasick::AhoCorasick;
 use regex::Regex;
 
 // Keep strings and comments intact, including text that happens to contain a descriptor.
@@ -12,6 +13,7 @@ static TOKENS: LazyLock<Regex> = LazyLock::new(|| {
 
 pub(in crate::smali_patcher) struct ClassNames {
     replacements: HashMap<String, String>,
+    candidates: AhoCorasick,
 }
 
 impl ClassNames {
@@ -27,11 +29,15 @@ impl ClassNames {
             );
             replacements.insert(format!("\"{old}\""), format!("\"{new}\""));
         }
-        Self { replacements }
+        let candidates = AhoCorasick::new(replacements.keys()).expect("valid class names");
+        Self {
+            replacements,
+            candidates,
+        }
     }
 
     pub(in crate::smali_patcher) fn render<'a>(&self, source: &'a str) -> Cow<'a, str> {
-        if self.replacements.is_empty() {
+        if !self.candidates.is_match(source) {
             return Cow::Borrowed(source);
         }
         let mut output = String::new();

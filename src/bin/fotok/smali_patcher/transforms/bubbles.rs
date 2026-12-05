@@ -1,12 +1,13 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Result, ensure};
 use regex::Regex;
 
 const RESOURCE_HELPER: &str = "Lcom/ss/android/ugc/aweme/resources/ChatCustomizeResourceHelper;";
 const MARKER: &str = "# FOTOK_ALL_BUBBLES";
 
-pub(in crate::smali_patcher) fn patch_fotok_all_bubbles(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_all_bubbles(content: &str) -> TransformResult<'_> {
     if content.contains(MARKER) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let owner = content
         .lines()
@@ -20,7 +21,7 @@ pub(in crate::smali_patcher) fn patch_fotok_all_bubbles(content: &str) -> Result
     if !content.contains("->isLockedWheeBubble:Z")
         || !content.contains("->getLoadedBubbleStyle(Ljava/lang/String;)")
     {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let methods = Regex::new(
         r"(?ms)^\.method [^\n]*\bstatic [^\n]*\(Ljava/util/List;\)Ljava/util/List;\n.*?^\.end method",
@@ -30,7 +31,7 @@ pub(in crate::smali_patcher) fn patch_fotok_all_bubbles(content: &str) -> Result
         .filter(|method| method.as_str().contains("->isLockedWheeBubble:Z"))
         .collect();
     if targets.is_empty() {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     ensure!(
         targets.len() == 1,
@@ -60,10 +61,10 @@ pub(in crate::smali_patcher) fn patch_fotok_all_bubbles(content: &str) -> Result
         1,
     )?;
     patched.replace_range(target.range(), &rewritten);
-    Ok((patched, 2))
+    Ok((patched.into(), 2))
 }
 
-fn patch_catalog(content: &str) -> Result<(String, usize)> {
+fn patch_catalog(content: &str) -> TransformResult<'_> {
     let category_getter =
         Regex::new(r"(?m)^\.method public getCategoryFromId\(Ljava/lang/String;\)(L[^;\s]+;)$")?;
     let captures = category_getter
@@ -135,7 +136,7 @@ fn patch_catalog(content: &str) -> Result<(String, usize)> {
 .end method
 "#
     ));
-    Ok((patched, 4))
+    Ok((patched.into(), 4))
 }
 
 fn insert_guard(method: &str, guard: &str, minimum_locals: usize) -> Result<String> {

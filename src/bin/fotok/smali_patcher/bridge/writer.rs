@@ -149,6 +149,9 @@ fn render_bridge_smali(name: &str, content: &str, version: &str, library: &str) 
     if name == "FoTokLanguage.smali" {
         return render_language_smali(&rendered);
     }
+    if name == "FoTokDynamicColors.smali" {
+        return Ok(crate::wallpaper::render_lookup(&rendered));
+    }
     Ok(rendered)
 }
 

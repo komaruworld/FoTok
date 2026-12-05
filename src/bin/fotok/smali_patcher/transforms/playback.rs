@@ -1,3 +1,4 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Result, bail};
 use regex::{Captures, Regex};
 
@@ -25,10 +26,10 @@ const REMEMBER_SPEED_HOOK: &str = "Ldev/fotok/bridge/FoTokPlayback;->rememberPla
 const REMEMBER_SPEED_MARKER: &str = "# FOTOK_REMEMBER_PLAYBACK_SPEED";
 const RESTORE_SPEED_HOOK: &str = "Ldev/fotok/bridge/FoTokPlayback;->getPlaybackSpeed()F";
 const RESTORE_SPEED_MARKER: &str = "# FOTOK_RESTORE_PLAYBACK_SPEED";
+const SPEED_STATE_SOURCE: &str = "\"swipe_up_lock_persist\"";
+const AWEME_DESCRIPTOR: &str = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;";
 
-pub(in crate::smali_patcher) fn patch_fotok_playback_speed(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_playback_speed(content: &str) -> TransformResult<'_> {
     let descriptor = super::smali_class_descriptor(content);
     if descriptor == Some(classes().feed_panel.as_str()) {
         return patch_selected_playback_speed(content);
@@ -36,13 +37,92 @@ pub(in crate::smali_patcher) fn patch_fotok_playback_speed(
     if descriptor == Some(classes().player.as_str()) {
         return patch_rendered_playback_speed(content);
     }
-    Ok((content.to_string(), 0))
+    if content.contains(SPEED_STATE_SOURCE) {
+        return patch_inherited_playback_speed(content);
+    }
+    Ok((content.into(), 0))
+}
+
+fn patch_inherited_playback_speed(content: &str) -> TransformResult<'_> {
+    let Some(descriptor) = super::smali_class_descriptor(content) else {
+        return Ok((content.into(), 0));
+    };
+    if !content.contains(&format!("->LIZIZ:{AWEME_DESCRIPTOR}"))
+        || !content.contains(&format!("{descriptor}->LIZLLL:F"))
+    {
+        return Ok((content.into(), 0));
+    }
+
+    let mut result = (content.into(), 0);
+    for (getter, field) in [("LIZIZ", "LIZLLL"), ("LIZJ", "LIZJ")] {
+        result = super::chain_patch(result, |text| {
+            patch_speed_getter(text, descriptor, getter, field)
+        })?;
+    }
+    Ok(result)
+}
+
+fn patch_speed_getter<'a>(
+    content: &'a str,
+    descriptor: &str,
+    getter: &str,
+    field: &str,
+) -> TransformResult<'a> {
+    let method_pattern = Regex::new(&format!(
+        r"(?ms)^\.method public static {getter}\({}\)F[ \t]*\r?\n.*?^\.end method[ \t]*\r?$",
+        regex::escape(AWEME_DESCRIPTOR)
+    ))?;
+    let Some(method_match) = method_pattern.find(content) else {
+        bail!("playback state getter {getter} is missing");
+    };
+    let method = method_match.as_str();
+    let different_item_pattern = Regex::new(concat!(
+        r"(?m)^[ \t]*invoke-static \{v1, v0\}, ",
+        r"Landroid/text/TextUtils;->equals\(Ljava/lang/CharSequence;Ljava/lang/CharSequence;\)Z",
+        r"[ \t]*\r?\n(?:(?:[ \t]*\.line [0-9]+)?[ \t]*\r?\n)*",
+        r"[ \t]*move-result v0[ \t]*\r?\n(?:(?:[ \t]*\.line [0-9]+)?[ \t]*\r?\n)*",
+        r"[ \t]*if-nez v0, (?P<same_item>:[^\s]+)[ \t]*\r?$"
+    ))?;
+    let Some(branch) = different_item_pattern.captures(method) else {
+        bail!("playback state getter {getter} has no item comparison");
+    };
+    let label = &branch["same_item"];
+    let same_item_read = Regex::new(&format!(
+        r"(?m)^[ \t]*{}[ \t]*\r?\n(?:(?:[ \t]*\.line [0-9]+)?[ \t]*\r?\n)*[ \t]*sget v0, {}->{field}:F[ \t]*\r?$",
+        regex::escape(label),
+        regex::escape(descriptor)
+    ))?;
+    if !same_item_read.is_match(method) {
+        bail!("playback state getter {getter} has no same-item speed read");
+    }
+    if method.matches(RESTORE_SPEED_HOOK).count() == 1 {
+        return Ok((content.into(), 0));
+    }
+    if method.contains(RESTORE_SPEED_HOOK) {
+        bail!("playback state getter {getter} contains duplicate FoTok hooks");
+    }
+
+    // Let an explicit choice on this item reach the player, including a reset to 1x.
+    // On a different item the native menu and edge gesture need the same speed
+    // that FoTok restored on the player before the first frame.
+    let entry = branch.get(0).expect("item comparison").end();
+    let mut patched_method = method.to_owned();
+    patched_method.insert_str(
+        entry,
+        &format!(
+            "\n\n    if-eqz p0, :fotok_playback_stock\n\n    invoke-static {{}}, {RESTORE_SPEED_HOOK}\n\n    move-result v0\n\n    const/high16 v1, 0x3f800000\n\n    cmpl-float v1, v0, v1\n\n    if-eqz v1, :fotok_playback_stock\n\n    return v0\n\n    :fotok_playback_stock"
+        ),
+    );
+    Ok((
+        replace_method(content, method_match, &patched_method).into(),
+        1,
+    ))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_long_press_speed_lock(
     content: &str,
-) -> Result<(String, usize)> {
-    let (patched, enable_replacements) = patch_experiment_result(
+) -> TransformResult<'_> {
+    let initial = patch_experiment_result(
         content,
         ExperimentHook {
             key: LONG_PRESS_ENABLE_KEY,
@@ -53,19 +133,19 @@ pub(in crate::smali_patcher) fn patch_fotok_long_press_speed_lock(
             hook: LONG_PRESS_ENABLE_HOOK,
         },
     )?;
-    let (patched, lock_replacements) = patch_experiment_result(
-        &patched,
-        ExperimentHook {
-            key: LONG_PRESS_LOCK_KEY,
-            marker: LONG_PRESS_LOCK_MARKER,
-            method_signature: LONG_PRESS_LOCK_METHOD,
-            parameters: LONG_PRESS_LOCK_PARAMETERS,
-            return_type: LONG_PRESS_LOCK_RETURN_TYPE,
-            hook: LONG_PRESS_LOCK_HOOK,
-        },
-    )?;
-
-    Ok((patched, enable_replacements + lock_replacements))
+    super::chain_patch(initial, |text| {
+        patch_experiment_result(
+            text,
+            ExperimentHook {
+                key: LONG_PRESS_LOCK_KEY,
+                marker: LONG_PRESS_LOCK_MARKER,
+                method_signature: LONG_PRESS_LOCK_METHOD,
+                parameters: LONG_PRESS_LOCK_PARAMETERS,
+                return_type: LONG_PRESS_LOCK_RETURN_TYPE,
+                hook: LONG_PRESS_LOCK_HOOK,
+            },
+        )
+    })
 }
 
 struct ExperimentHook<'a> {
@@ -77,10 +157,10 @@ struct ExperimentHook<'a> {
     hook: &'a str,
 }
 
-fn patch_experiment_result(content: &str, hook: ExperimentHook<'_>) -> Result<(String, usize)> {
+fn patch_experiment_result<'a>(content: &'a str, hook: ExperimentHook<'_>) -> TransformResult<'a> {
     let quoted_key = format!("\"{}\"", hook.key);
     if !content.contains(&quoted_key) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(&format!(
@@ -105,7 +185,7 @@ fn patch_experiment_result(content: &str, hook: ExperimentHook<'_>) -> Result<(S
         })
         .collect::<Vec<_>>();
     if matching_methods.is_empty() {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if matching_methods.len() != 1 {
         bail!(
@@ -120,7 +200,7 @@ fn patch_experiment_result(content: &str, hook: ExperimentHook<'_>) -> Result<(S
     let marker_count = method.matches(hook.marker).count();
     let hook_count = method.matches(hook.hook).count();
     if marker_count == 1 && hook_count == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if marker_count != 0 || hook_count != 0 {
         bail!(
@@ -154,10 +234,10 @@ fn patch_experiment_result(content: &str, hook: ExperimentHook<'_>) -> Result<(S
     patched.push_str(&content[..method_match.start()]);
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
-fn patch_selected_playback_speed(content: &str) -> Result<(String, usize)> {
+fn patch_selected_playback_speed(content: &str) -> TransformResult<'_> {
     let method_pattern = Regex::new(concat!(
         r"(?ms)^\.method[^\r\n]*\sonFeedSpeedSelectedEvent\([^)]*\)V",
         r"[ \t]*\r?\n.*?^\.end method[ \t]*\r?$"
@@ -179,7 +259,7 @@ fn patch_selected_playback_speed(content: &str) -> Result<(String, usize)> {
         "playback speed selection",
     )?;
     if method.contains(REMEMBER_SPEED_HOOK) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let float_result_pattern = Regex::new(concat!(
@@ -204,10 +284,13 @@ fn patch_selected_playback_speed(content: &str) -> Result<(String, usize)> {
     patched_method.push_str(&insertion);
     patched_method.push_str(&method[whole.end()..]);
 
-    Ok((replace_method(content, method_match, &patched_method), 1))
+    Ok((
+        replace_method(content, method_match, &patched_method).into(),
+        1,
+    ))
 }
 
-fn patch_rendered_playback_speed(content: &str) -> Result<(String, usize)> {
+fn patch_rendered_playback_speed(content: &str) -> TransformResult<'_> {
     let method_pattern = Regex::new(&format!(
         concat!(
             r"(?ms)^\.method public final onRenderFirstFrame\({}\)V",
@@ -240,7 +323,7 @@ fn patch_rendered_playback_speed(content: &str) -> Result<(String, usize)> {
         if method.matches(&setter_call).count() != 1 {
             bail!("playback first-frame callback has a stale or missing speed setter call");
         }
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let registers_pattern = Regex::new(r"(?m)^[ \t]*\.(?:registers|locals)[ \t]+\d+[ \t]*\r?$")?;
@@ -256,7 +339,10 @@ fn patch_rendered_playback_speed(content: &str) -> Result<(String, usize)> {
     patched_method.push_str(&hook);
     patched_method.push_str(&method[entry..]);
 
-    Ok((replace_method(content, method_match, &patched_method), 1))
+    Ok((
+        replace_method(content, method_match, &patched_method).into(),
+        1,
+    ))
 }
 
 fn resolve_playback_speed_setter(content: &str) -> Result<&str> {

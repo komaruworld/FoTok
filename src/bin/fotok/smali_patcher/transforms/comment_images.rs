@@ -1,14 +1,14 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::{Captures, Regex};
 
 pub(in crate::smali_patcher) fn patch_fotok_comment_image_crop_url(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains("CommentImageStruct")
         || !content.contains("getCropUrl")
         || !content.contains("->cropUrl:Lcom/ss/android/ugc/aweme/base/model/UrlModel;")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
@@ -38,24 +38,24 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_crop_url(
         .to_string();
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     const MARKER: &str = "# fotok_skip_comment_text_bitmap";
     if content.contains(MARKER) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains("CommentImageEditCompile@17c0.run$2$1")
         || !content.contains("COMMENT_IMAGE_EDIT_FLATTEN")
         || !content.contains("TEXT_BITMAP")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     if content.contains("LX/19pX;->LIZ(LX/19ln;)V") {
@@ -63,7 +63,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
             r#"(?m)^(?P<indent>\s*)invoke-static \{(?P<editor>[vp]\d+)\}, LX/19pX;->LIZ\(LX/19ln;\)V"#,
         )?;
         let Some(cleanup_captures) = cleanup_pattern.captures(content) else {
-            return Ok((content.to_string(), 0));
+            return Ok((content.into(), 0));
         };
         let cleanup_match = cleanup_captures
             .get(0)
@@ -83,7 +83,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
         ))?;
         let search_from = cleanup_match.end();
         let Some(commit_captures) = commit_pattern.captures(&content[search_from..]) else {
-            return Ok((content.to_string(), 0));
+            return Ok((content.into(), 0));
         };
         let commit_label = commit_captures
             .name("label")
@@ -97,7 +97,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
             &format!("\n\n{indent}goto/16 {commit_label}\n\n{indent}{MARKER}"),
         );
 
-        return Ok((patched, 1));
+        return Ok((patched.into(), 1));
     }
 
     const TEXT_BITMAP_NEEDLE: &str = concat!(
@@ -108,7 +108,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
         "    invoke-virtual {v9, v1, v0}, Lcom/bytedance/ies/nle/editor_jni/NLENode;->setExtra(Ljava/lang/String;Ljava/lang/String;)V\n",
     );
     let Some(needle_start) = content.find(TEXT_BITMAP_NEEDLE) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let commit_pattern = Regex::new(
@@ -116,7 +116,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
     )?;
     let search_from = needle_start;
     let Some(commit_captures) = commit_pattern.captures(&content[search_from..]) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let commit_label = commit_captures
         .name("label")
@@ -135,20 +135,20 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
         &format!("{indent}goto/16 {commit_label}\n\n{indent}{MARKER}\n\n"),
     );
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_comment_photo_saver_watermark(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     const MARKER: &str = "# fotok_skip_comment_photo_saver_watermark";
     if content.contains(MARKER) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains(".method public final LIZ(Landroid/graphics/Bitmap;)V")
         || !content.contains("\"[tiktok_logo]\"")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let draw_pattern = Regex::new(
@@ -178,16 +178,16 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_photo_saver_watermark(
             continue;
         }
         if target.is_some() {
-            return Ok((content.to_string(), 0));
+            return Ok((content.into(), 0));
         }
         target = Some((draw_call.start(), draw_call.end(), indent.to_string()));
     }
 
     let Some((start, end, indent)) = target else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let mut patched = content.to_string();
     patched.replace_range(start..end, &format!("{indent}{MARKER}\n{indent}nop"));
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }

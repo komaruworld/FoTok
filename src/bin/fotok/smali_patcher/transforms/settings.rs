@@ -1,11 +1,9 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::Regex;
 
-pub(in crate::smali_patcher) fn patch_fotok_settings_list(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_settings_list(content: &str) -> TransformResult<'_> {
     if content.contains("Ldev/fotok/bridge/FoTokSettingsHook;->appendIfSupported") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if content.contains(
         ".class public abstract Lcom/ss/android/ugc/aweme/setting/ui/rvmpcompose/group/BaseGroupSettingsVM;",
@@ -13,13 +11,13 @@ pub(in crate::smali_patcher) fn patch_fotok_settings_list(
     {
         // Current RVMP settings builds the support list through the compose OpenDebug cell path.
         // Adding the legacy cell here creates a duplicate FoTok row in TikTok settings.
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let has_legacy_cell_marker = content.contains("LX/1Mn9;")
         && content.contains("Ljava/util/List;->add(Ljava/lang/Object;)Z");
     let has_rvmp_support = content.contains("SupportGroupVM") || content.contains("LX/0pbL");
     if !(has_legacy_cell_marker || has_rvmp_support && content.contains("Ljava/util/List;")) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
@@ -64,18 +62,18 @@ pub(in crate::smali_patcher) fn patch_fotok_settings_list(
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_group_chat_visibility(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains("FoTokGroups;->isEnabled()Z") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     if content.contains(".class public final LX/0CCO;")
@@ -100,14 +98,14 @@ pub(in crate::smali_patcher) fn patch_fotok_group_chat_visibility(
         );
     }
 
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-pub(in crate::smali_patcher) fn patch_fotok_group_chat_gate_method(
-    content: &str,
+pub(in crate::smali_patcher) fn patch_fotok_group_chat_gate_method<'a>(
+    content: &'a str,
     method_signature: &str,
     registers_pattern: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let method_start = content
         .find(method_signature)
         .ok_or_else(|| anyhow::anyhow!("group chat gate method not found"))?;
@@ -119,7 +117,7 @@ pub(in crate::smali_patcher) fn patch_fotok_group_chat_gate_method(
 
     let registers_match = Regex::new(registers_pattern)?;
     let Some(registers_match) = registers_match.find(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let insertion = concat!(
@@ -137,5 +135,5 @@ pub(in crate::smali_patcher) fn patch_fotok_group_chat_gate_method(
     patched.push_str(insertion);
     patched.push_str(&content[insertion_idx..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }

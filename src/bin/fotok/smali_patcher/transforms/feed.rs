@@ -1,13 +1,11 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::{Captures, Regex};
 
-pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(content: &str) -> TransformResult<'_> {
     if content.contains("FoTokFeedFilter;->shouldShowAiButton(Z)Z")
         || content.contains("fotok.ai_button")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content
         .contains(".class public final Lcom/ss/android/ugc/aweme/feed/assem/tikbot/TakoTrigger;")
@@ -15,14 +13,14 @@ pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(
             ".class public final Lcom/ss/android/ugc/aweme/feed/assem/tikbot/TakoTriggerRoof;",
         )
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?ms)\.method public final (?:yr|Dr)\(Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;\)Z\n.*?\.end method"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
     let return_pattern = Regex::new(r#"(?m)(?P<indent>\s*)return (?P<register>[vp]\d+)"#)?;
@@ -39,7 +37,7 @@ pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(
         .to_string();
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let mut patched = String::with_capacity(content.len() + patched_method.len() - method.len());
@@ -47,25 +45,21 @@ pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
-pub(in crate::smali_patcher) fn patch_fotok_feed_aweme_lists(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_feed_aweme_lists(content: &str) -> TransformResult<'_> {
     if !content.contains(FEED_AWEME_DESCRIPTOR) && !contains_feed_aweme_list_field(content) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
-    let (patched, field_replacements) = patch_aweme_list_field_accesses(content)?;
-    let (patched, return_replacements) = patch_aweme_list_returns(&patched)?;
-
-    Ok((patched, field_replacements + return_replacements))
+    let initial = patch_aweme_list_field_accesses(content)?;
+    super::chain_patch(initial, patch_aweme_list_returns)
 }
 
 pub(in crate::smali_patcher) fn patch_aweme_list_field_accesses(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method_pattern = Regex::new(r#"(?s)(?P<method>\.method[^\n]*\n.*?\.end method)"#)?;
     let field_pattern = Regex::new(
         r#"(?m)^(?P<indent>\s*)(?P<op>[is]get-object|[is]put-object)\s+(?P<register>[vp]\d+),(?:\s+[vp]\d+,)?\s+(?P<field_ref>\S+->\S+:Ljava/util/List;)\s*$"#,
@@ -143,14 +137,14 @@ pub(in crate::smali_patcher) fn patch_aweme_list_field_accesses(
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
-pub(in crate::smali_patcher) fn patch_aweme_list_returns(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_aweme_list_returns(content: &str) -> TransformResult<'_> {
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method[^\n]*\)Ljava/util/List;\s+\.registers\s+\d+.*?\.end method)"#,
     )?;
@@ -204,11 +198,11 @@ pub(in crate::smali_patcher) fn patch_aweme_list_returns(content: &str) -> Resul
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn push_feed_filter_call(

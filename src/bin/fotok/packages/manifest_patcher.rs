@@ -20,6 +20,7 @@ const ANDROID_ATTR_NAME_ID: u32 = 0x0101_0003;
 const ANDROID_ATTR_ENABLED_ID: u32 = 0x0101_000e;
 const ANDROID_ATTR_AUTHORITIES_ID: u32 = 0x0101_0018;
 const ANDROID_ATTR_EXPORTED_ID: u32 = 0x0101_0010;
+const ANDROID_ATTR_PERMISSION_ID: u32 = 0x0101_0006;
 const ANDROID_ATTR_SCREEN_ORIENTATION_ID: u32 = 0x0101_001e;
 const ANDROID_ATTR_TARGET_ACTIVITY_ID: u32 = 0x0101_0202;
 const ANDROID_ATTR_ROUND_ICON_ID: u32 = 0x0101_052c;
@@ -91,7 +92,7 @@ pub fn patch_manifest_components(
         && has_fotok_launcher_alias
         && has_gitlab_launcher_alias
     {
-        return Ok(output);
+        return patch_update_components(output);
     }
 
     let (updated, _) = ensure_string(output, ACTIVITY_TAG)?;
@@ -329,7 +330,116 @@ pub fn patch_manifest_components(
         4,
         checked_u32(root_size + inserted_len, "manifest size")?,
     );
-    Ok(patched)
+    patch_update_components(patched)
+}
+
+fn patch_update_components(mut output: Vec<u8>) -> Result<Vec<u8>> {
+    let permissions = [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
+    ];
+    let components = [
+        (ACTIVITY_TAG, "dev.fotok.bridge.FoTokUpdatesActivity", false),
+        ("receiver", "dev.fotok.bridge.FoTokUpdatesReceiver", false),
+        ("service", "dev.fotok.bridge.FoTokUpdatesJob", true),
+    ];
+    let pool = StringPool::parse(&output)?;
+    let mut missing_permissions = Vec::new();
+    for permission in permissions {
+        if !contains_named_element(&output, &pool, USES_PERMISSION_TAG, permission)? {
+            missing_permissions.push(permission);
+        }
+    }
+    let mut missing_components = Vec::new();
+    for (tag, name, job) in components {
+        if !contains_named_element(&output, &pool, tag, name)? {
+            missing_components.push((tag, name, job));
+        }
+    }
+    if missing_permissions.is_empty() && missing_components.is_empty() {
+        return Ok(output);
+    }
+    let namespace = pool
+        .index_of(ANDROID_NS)
+        .context("android namespace missing")?;
+    let name_attr = pool.index_of(NAME_ATTR).context("android:name missing")?;
+    let exported_attr = pool
+        .index_of(EXPORTED_ATTR)
+        .context("android:exported missing")?;
+    let application = pool
+        .index_of(APPLICATION_TAG)
+        .context("application tag missing")?;
+    let mut permission_chunks = Vec::new();
+    if !missing_permissions.is_empty() {
+        let tag;
+        (output, tag) = ensure_string(output, USES_PERMISSION_TAG)?;
+        for permission in missing_permissions {
+            let value;
+            (output, value) = ensure_string(output, permission)?;
+            permission_chunks.extend(build_named_start_chunk(0, namespace, tag, name_attr, value));
+            permission_chunks.extend(build_named_end_chunk(0, tag));
+        }
+    }
+    let mut component_chunks = Vec::new();
+    for (tag, name, job) in missing_components {
+        let (tag_index, name_index);
+        (output, tag_index) = ensure_string(output, tag)?;
+        (output, name_index) = ensure_string(output, name)?;
+        let permission = if job {
+            let (attribute, value);
+            (output, attribute) = ensure_string(output, PERMISSION_TAG)?;
+            (output, value) = ensure_string(output, "android.permission.BIND_JOB_SERVICE")?;
+            output = ensure_resource_map_entry(output, attribute, ANDROID_ATTR_PERMISSION_ID)?;
+            Some((attribute, value))
+        } else {
+            None
+        };
+        let count = if job { 3 } else { 2 };
+        push_start_element_header(
+            &mut component_chunks,
+            0,
+            tag_index,
+            count,
+            36 + 20 * u32::from(count),
+        );
+        push_string_attribute(&mut component_chunks, namespace, name_attr, name_index);
+        if let Some((attribute, value)) = permission {
+            push_string_attribute(&mut component_chunks, namespace, attribute, value);
+        }
+        push_bool_attribute(&mut component_chunks, namespace, exported_attr, job);
+        component_chunks.extend(build_named_end_chunk(0, tag_index));
+    }
+
+    let app_end = find_application_end(&output, application)?.offset;
+    let mut app_start = xml_body_offset(&output)?;
+    while app_start < app_end {
+        if read_u16(&output, app_start)? == RES_XML_START_ELEMENT_TYPE
+            && read_u32(&output, app_start + 20)? == application
+        {
+            break;
+        }
+        let size = read_u32(&output, app_start + 4)? as usize;
+        if size < 8 || size > app_end - app_start {
+            bail!("invalid chunk before application at offset {app_start}");
+        }
+        app_start += size;
+    }
+    if app_start == app_end {
+        bail!("manifest application start missing");
+    }
+    let root_size = read_u32(&output, 4)? as usize;
+    let root_size = checked_u32(
+        root_size + permission_chunks.len() + component_chunks.len(),
+        "manifest size",
+    )?;
+    output.splice(app_end..app_end, component_chunks);
+    output.splice(app_start..app_start, permission_chunks);
+    write_u32(&mut output, 4, root_size);
+    Ok(output)
 }
 
 fn validate_xml(data: &[u8]) -> Result<()> {
@@ -1312,6 +1422,47 @@ fn checked_adjusted_size(value: usize, delta: isize, label: &str) -> Result<u32>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_manifest_adds_permissions_and_components_once() {
+        let patch = |input: &[u8]| {
+            patch_manifest_components(
+                input,
+                "dev.fotok.bridge.FoTokSettingsActivity",
+                "dev.fotok.bridge.FoTokInitProvider",
+                "dev.fotok.bridge.fotok-init",
+            )
+            .expect("patch manifest")
+        };
+        let manifest = patch(&build_test_manifest());
+        let pool = StringPool::parse(&manifest).expect("parse patched strings");
+        for (tag, name) in [
+            (USES_PERMISSION_TAG, "android.permission.INTERNET"),
+            (
+                USES_PERMISSION_TAG,
+                "android.permission.ACCESS_NETWORK_STATE",
+            ),
+            (USES_PERMISSION_TAG, "android.permission.POST_NOTIFICATIONS"),
+            (
+                USES_PERMISSION_TAG,
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+            ),
+            (
+                USES_PERMISSION_TAG,
+                "android.permission.REQUEST_INSTALL_PACKAGES",
+            ),
+            (
+                USES_PERMISSION_TAG,
+                "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
+            ),
+            (ACTIVITY_TAG, "dev.fotok.bridge.FoTokUpdatesActivity"),
+            ("receiver", "dev.fotok.bridge.FoTokUpdatesReceiver"),
+            ("service", "dev.fotok.bridge.FoTokUpdatesJob"),
+        ] {
+            assert!(contains_named_element(&manifest, &pool, tag, name).expect("find declaration"));
+        }
+        assert_eq!(patch(&manifest), manifest);
+    }
 
     #[test]
     fn screen_capture_permission_elements_are_removed_idempotently() {

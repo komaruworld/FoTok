@@ -3,6 +3,7 @@
 .source "FoTokAccentView.java"
 
 
+# static fields
 .field private static final layerColors:Ljava/util/WeakHashMap;
     .annotation system Ldalvik/annotation/Signature;
         value = {
@@ -14,7 +15,12 @@
     .end annotation
 .end field
 
+.field private static likeFrameColor:I
 
+.field private static likeFramePaint:Landroid/graphics/Paint;
+
+
+# direct methods
 .method static constructor <clinit>()V
     .registers 1
 
@@ -36,7 +42,7 @@
 .end method
 
 .method private static applyBrandLayer(Landroid/view/View;I)V
-    .registers 13
+    .registers 4
 
     sget-object v0, Ldev/fotok/bridge/FoTokAccentView;->layerColors:Ljava/util/WeakHashMap;
 
@@ -45,8 +51,6 @@
     move-result-object v0
 
     check-cast v0, Ljava/lang/Integer;
-
-    const/4 v1, 0x0
 
     if-nez p1, :cond_17
 
@@ -58,7 +62,9 @@
 
     const/4 p1, 0x0
 
-    invoke-virtual {p0, v1, p1}, Landroid/view/View;->setLayerType(ILandroid/graphics/Paint;)V
+    const/4 v0, 0x0
+
+    invoke-virtual {p0, p1, v0}, Landroid/view/View;->setLayerType(ILandroid/graphics/Paint;)V
 
     :cond_16
     return-void
@@ -75,143 +81,13 @@
     return-void
 
     :cond_20
-    invoke-static {p1}, Landroid/graphics/Color;->red(I)I
-
-    move-result v0
-
-    add-int/lit16 v0, v0, -0xfe
-
-    int-to-float v0, v0
-
-    const/high16 v2, 0x43520000
-
-    div-float/2addr v0, v2
-
-    invoke-static {p1}, Landroid/graphics/Color;->green(I)I
-
-    move-result v3
-
-    add-int/lit8 v3, v3, -0x2c
-
-    int-to-float v3, v3
-
-    div-float/2addr v3, v2
-
-    invoke-static {p1}, Landroid/graphics/Color;->blue(I)I
-
-    move-result v4
-
-    add-int/lit8 v4, v4, -0x55
-
-    int-to-float v4, v4
-
-    div-float/2addr v4, v2
-
-    new-instance v2, Landroid/graphics/Paint;
-
-    invoke-direct {v2}, Landroid/graphics/Paint;-><init>()V
-
-    new-instance v5, Landroid/graphics/ColorMatrixColorFilter;
-
-    const/high16 v6, 0x3f800000
-
-    add-float v7, v0, v6
-
-    neg-float v0, v0
-
-    sub-float v8, v6, v3
-
-    neg-float v9, v4
-
-    const/16 v10, 0x14
-
-    new-array v10, v10, [F
-
-    aput v7, v10, v1
-
-    const/4 v1, 0x1
-
-    aput v0, v10, v1
-
     const/4 v0, 0x2
 
-    const/4 v1, 0x0
+    invoke-static {p1}, Ldev/fotok/bridge/FoTokAccentView;->brandPaint(I)Landroid/graphics/Paint;
 
-    aput v1, v10, v0
+    move-result-object v1
 
-    const/4 v7, 0x3
-
-    aput v1, v10, v7
-
-    const/4 v7, 0x4
-
-    aput v1, v10, v7
-
-    const/4 v7, 0x5
-
-    aput v3, v10, v7
-
-    const/4 v3, 0x6
-
-    aput v8, v10, v3
-
-    const/4 v3, 0x7
-
-    aput v1, v10, v3
-
-    const/16 v3, 0x8
-
-    aput v1, v10, v3
-
-    const/16 v3, 0x9
-
-    aput v1, v10, v3
-
-    const/16 v3, 0xa
-
-    aput v4, v10, v3
-
-    const/16 v3, 0xb
-
-    aput v9, v10, v3
-
-    const/16 v3, 0xc
-
-    aput v6, v10, v3
-
-    const/16 v3, 0xd
-
-    aput v1, v10, v3
-
-    const/16 v3, 0xe
-
-    aput v1, v10, v3
-
-    const/16 v3, 0xf
-
-    aput v1, v10, v3
-
-    const/16 v3, 0x10
-
-    aput v1, v10, v3
-
-    const/16 v3, 0x11
-
-    aput v1, v10, v3
-
-    const/16 v3, 0x12
-
-    aput v6, v10, v3
-
-    const/16 v3, 0x13
-
-    aput v1, v10, v3
-
-    invoke-direct {v5, v10}, Landroid/graphics/ColorMatrixColorFilter;-><init>([F)V
-
-    invoke-virtual {v2, v5}, Landroid/graphics/Paint;->setColorFilter(Landroid/graphics/ColorFilter;)Landroid/graphics/ColorFilter;
-
-    invoke-virtual {p0, v0, v2}, Landroid/view/View;->setLayerType(ILandroid/graphics/Paint;)V
+    invoke-virtual {p0, v0, v1}, Landroid/view/View;->setLayerType(ILandroid/graphics/Paint;)V
 
     sget-object v0, Ldev/fotok/bridge/FoTokAccentView;->layerColors:Ljava/util/WeakHashMap;
 
@@ -295,27 +171,29 @@
     return-void
 .end method
 
-.method public static applyCurrentLikeLottie(Landroid/widget/ImageView;Z)V
-    .registers 2
-
-    if-eqz p1, :cond_b
+.method public static applyDoubleTapLikeDrawable(Landroid/widget/ImageView;)V
+    .registers 3
 
     invoke-virtual {p0}, Landroid/widget/ImageView;->getContext()Landroid/content/Context;
 
-    move-result-object p1
+    move-result-object v0
 
-    invoke-static {p1}, Ldev/fotok/bridge/FoTokAccent;->resolveLikes(Landroid/content/Context;)I
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokAccent;->resolveLikes(Landroid/content/Context;)I
 
-    move-result p1
+    move-result v0
 
-    goto :goto_c
+    if-nez v0, :cond_e
 
-    :cond_b
-    const/4 p1, 0x0
+    invoke-virtual {p0}, Landroid/widget/ImageView;->clearColorFilter()V
 
-    :goto_c
-    invoke-static {p0, p1}, Ldev/fotok/bridge/FoTokAccentView;->applyBrandLayer(Landroid/view/View;I)V
+    goto :goto_13
 
+    :cond_e
+    sget-object v1, Landroid/graphics/PorterDuff$Mode;->SRC_IN:Landroid/graphics/PorterDuff$Mode;
+
+    invoke-virtual {p0, v0, v1}, Landroid/widget/ImageView;->setColorFilter(ILandroid/graphics/PorterDuff$Mode;)V
+
+    :goto_13
     return-void
 .end method
 
@@ -333,6 +211,41 @@
     invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokAccentView;->applyBrandLayer(Landroid/view/View;I)V
 
     :cond_b
+    return-void
+.end method
+
+.method public static applyFriendsDot(Landroid/widget/ImageView;Ljava/lang/String;)V
+    .registers 3
+
+    const-string v0, "FRIENDS_TAB"
+
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :done
+
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+
+    if-eqz v0, :done
+
+    invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
+
+    move-result v0
+
+    if-eqz v0, :done
+
+    invoke-static {v0}, Landroid/content/res/ColorStateList;->valueOf(I)Landroid/content/res/ColorStateList;
+
+    move-result-object v0
+
+    invoke-virtual {p0, v0}, Landroid/widget/ImageView;->setImageTintList(Landroid/content/res/ColorStateList;)V
+
+    :done
     return-void
 .end method
 
@@ -414,6 +327,241 @@
     return-void
 .end method
 
+.method public static beginLikeFrame(Landroid/widget/ImageView;Landroid/graphics/Canvas;)I
+    .registers 9
+
+    invoke-virtual {p0}, Landroid/widget/ImageView;->getContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokAccent;->resolveLikes(Landroid/content/Context;)I
+
+    move-result v0
+
+    if-nez v0, :cond_c
+
+    const/4 p0, -0x1
+
+    return p0
+
+    :cond_c
+    sget v1, Ldev/fotok/bridge/FoTokAccentView;->likeFrameColor:I
+
+    if-eq v0, v1, :cond_18
+
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokAccentView;->brandPaint(I)Landroid/graphics/Paint;
+
+    move-result-object v1
+
+    sput-object v1, Ldev/fotok/bridge/FoTokAccentView;->likeFramePaint:Landroid/graphics/Paint;
+
+    sput v0, Ldev/fotok/bridge/FoTokAccentView;->likeFrameColor:I
+
+    :cond_18
+    invoke-virtual {p0}, Landroid/widget/ImageView;->getWidth()I
+
+    move-result v0
+
+    int-to-float v4, v0
+
+    invoke-virtual {p0}, Landroid/widget/ImageView;->getHeight()I
+
+    move-result p0
+
+    int-to-float v5, p0
+
+    sget-object v6, Ldev/fotok/bridge/FoTokAccentView;->likeFramePaint:Landroid/graphics/Paint;
+
+    const/4 v2, 0x0
+
+    const/4 v3, 0x0
+
+    move-object v1, p1
+
+    invoke-virtual/range {v1 .. v6}, Landroid/graphics/Canvas;->saveLayer(FFFFLandroid/graphics/Paint;)I
+
+    move-result p0
+
+    return p0
+.end method
+
+.method private static brandPaint(I)Landroid/graphics/Paint;
+    .registers 11
+
+    invoke-static {p0}, Landroid/graphics/Color;->red(I)I
+
+    move-result v0
+
+    add-int/lit16 v0, v0, -0xfe
+
+    int-to-float v0, v0
+
+    const/high16 v1, 0x43520000    # 210.0f
+
+    div-float/2addr v0, v1
+
+    invoke-static {p0}, Landroid/graphics/Color;->green(I)I
+
+    move-result v2
+
+    add-int/lit8 v2, v2, -0x2c
+
+    int-to-float v2, v2
+
+    div-float/2addr v2, v1
+
+    invoke-static {p0}, Landroid/graphics/Color;->blue(I)I
+
+    move-result p0
+
+    add-int/lit8 p0, p0, -0x55
+
+    int-to-float p0, p0
+
+    div-float/2addr p0, v1
+
+    new-instance v1, Landroid/graphics/Paint;
+
+    invoke-direct {v1}, Landroid/graphics/Paint;-><init>()V
+
+    new-instance v3, Landroid/graphics/ColorMatrixColorFilter;
+
+    const/high16 v4, 0x3f800000    # 1.0f
+
+    add-float v5, v0, v4
+
+    neg-float v0, v0
+
+    sub-float v6, v4, v2
+
+    neg-float v7, p0
+
+    const/16 v8, 0x14
+
+    new-array v8, v8, [F
+
+    const/4 v9, 0x0
+
+    aput v5, v8, v9
+
+    const/4 v5, 0x1
+
+    aput v0, v8, v5
+
+    const/4 v0, 0x2
+
+    const/4 v5, 0x0
+
+    aput v5, v8, v0
+
+    const/4 v0, 0x3
+
+    aput v5, v8, v0
+
+    const/4 v0, 0x4
+
+    aput v5, v8, v0
+
+    const/4 v0, 0x5
+
+    aput v2, v8, v0
+
+    const/4 v0, 0x6
+
+    aput v6, v8, v0
+
+    const/4 v0, 0x7
+
+    aput v5, v8, v0
+
+    const/16 v0, 0x8
+
+    aput v5, v8, v0
+
+    const/16 v0, 0x9
+
+    aput v5, v8, v0
+
+    const/16 v0, 0xa
+
+    aput p0, v8, v0
+
+    const/16 p0, 0xb
+
+    aput v7, v8, p0
+
+    const/16 p0, 0xc
+
+    aput v4, v8, p0
+
+    const/16 p0, 0xd
+
+    aput v5, v8, p0
+
+    const/16 p0, 0xe
+
+    aput v5, v8, p0
+
+    const/16 p0, 0xf
+
+    aput v5, v8, p0
+
+    const/16 p0, 0x10
+
+    aput v5, v8, p0
+
+    const/16 p0, 0x11
+
+    aput v5, v8, p0
+
+    const/16 p0, 0x12
+
+    aput v4, v8, p0
+
+    const/16 p0, 0x13
+
+    aput v5, v8, p0
+
+    invoke-direct {v3, v8}, Landroid/graphics/ColorMatrixColorFilter;-><init>([F)V
+
+    invoke-virtual {v1, v3}, Landroid/graphics/Paint;->setColorFilter(Landroid/graphics/ColorFilter;)Landroid/graphics/ColorFilter;
+
+    return-object v1
+.end method
+
+.method public static doubleTapLikeColor(Landroid/view/View;I)I
+    .registers 2
+
+    invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
+
+    move-result-object p0
+
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->resolveLikes(Landroid/content/Context;)I
+
+    move-result p0
+
+    if-nez p0, :cond_b
+
+    goto :goto_c
+
+    :cond_b
+    move p1, p0
+
+    :goto_c
+    return p1
+.end method
+
+.method public static endLikeFrame(Landroid/graphics/Canvas;I)V
+    .registers 2
+
+    if-ltz p1, :cond_5
+
+    invoke-virtual {p0, p1}, Landroid/graphics/Canvas;->restoreToCount(I)V
+
+    :cond_5
+    return-void
+.end method
+
 .method private static optionalColor(Landroid/view/View;Ljava/lang/String;)I
     .registers 4
 
@@ -435,7 +583,7 @@
 
     if-eqz p1, :cond_16
 
-    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->color(Landroid/content/Context;)I
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
 
     move-result v1
 

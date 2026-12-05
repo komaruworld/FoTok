@@ -6,6 +6,7 @@ mod output;
 mod packages;
 mod project;
 mod smali_patcher;
+mod wallpaper;
 
 use anyhow::Result;
 

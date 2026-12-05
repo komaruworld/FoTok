@@ -1,4 +1,6 @@
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::{borrow::Cow, collections::BTreeMap, sync::LazyLock};
+
+use aho_corasick::AhoCorasick;
 
 use crate::smali_patcher::bridge::class_names::ClassNames;
 
@@ -34,90 +36,139 @@ pub(super) fn uses_legacy(name: &str) -> bool {
                 | "remember playback speed"
                 | "add profile UID action"
                 | "add chat UID title"
+                | "apply Android wallpaper colors"
         )
 }
 
 pub(super) fn normalize(content: &str) -> String {
-    members(&NAMES.0.render(content))
+    members(NAMES.0.render(content)).into_owned()
 }
 
 pub(super) fn restore(content: &str) -> String {
-    NAMES.1.render(&members(content)).into_owned()
+    NAMES
+        .1
+        .render(&members(Cow::Borrowed(content)))
+        .into_owned()
 }
 
-fn members(content: &str) -> String {
-    let mut result = content.to_owned();
-    let class = content
+const MEMBER_NAMES: &[(&str, &str, &str)] = &[
+    ("LX/19ln;", "LIZLLL()LX/0TWr;", "LJLJJL()Lnx7/a;"),
+    (
+        "Lcom/ss/android/ugc/aweme/im/customize/wallpaper/vm/WallpaperSettingsViewModel;",
+        "w83(ZLX/03Vg;)Ljava/lang/Object;",
+        "ba3(ZLX/03Vg;)Ljava/lang/Object;",
+    ),
+    ("LX/0IIu;", "LJII()I", "LJFF()I"),
+    ("LX/0IIu;", "LJIIIIZZ()I", "LJIIJJI()I"),
+    (
+        "LX/0IIu;",
+        "LJIILJJIL(Landroid/content/Context;Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;)V",
+        "LJJIJL(Landroid/content/Context;Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;)V",
+    ),
+    (
+        "LX/0IIu;",
+        "LJIJI(Landroid/widget/TextView;)V",
+        "LJJJ(Landroid/widget/TextView;)V",
+    ),
+    ("LX/0IDD;", "LJJ()V", "LJIJJ()V"),
+    ("LX/0IDD;", "LJJJJLL()V", "LJJJJJ()V"),
+    (
+        "LX/0Bcu;",
+        "LIZJ(Z)Ljava/util/List;",
+        "LIZIZ(Z)Ljava/util/List;",
+    ),
+    (
+        "LX/1Dnz;",
+        "LJI()Ljava/util/List;",
+        "LJIILLIIL()Ljava/util/List;",
+    ),
+    (
+        "Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH;",
+        "e8(LX/0BcL;I)V",
+        "M7(LX/0BcL;I)V",
+    ),
+    (
+        "Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/viewholder/RecallMessageReusedUISlotAssem;",
+        "ur(LX/0BVO;Ljava/lang/String;)V",
+        "Er(LX/0BVO;Ljava/lang/String;)V",
+    ),
+    (
+        "Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/viewholder/RecallMessageReusedUISlotAssem;",
+        "wr(LX/0BVO;ZZ)V",
+        "Ir(LX/0BVO;ZZ)V",
+    ),
+    (
+        "LX/17TG;",
+        "LIZJ(LX/17Bg;)Ljava/util/List;",
+        "LIZIZ(LX/17Bg;)Ljava/util/List;",
+    ),
+    (
+        "Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/adapter/MessageListLongPressAssem;",
+        "EF1(LX/1Dpp;)V",
+        "oZ2(LX/1Dpp;)V",
+    ),
+];
+
+struct MemberSwaps {
+    matcher: AhoCorasick,
+    names: Vec<String>,
+}
+
+impl MemberSwaps {
+    fn new(names: Vec<String>) -> Self {
+        let matcher = AhoCorasick::new(&names).expect("valid member names");
+        Self { matcher, names }
+    }
+
+    fn apply<'a>(&self, source: Cow<'a, str>) -> Cow<'a, str> {
+        let mut output = String::new();
+        let mut copied = 0;
+        for found in self.matcher.find_iter(source.as_ref()) {
+            output.push_str(&source[copied..found.start()]);
+            // Old and new spellings are adjacent in the pattern table.
+            output.push_str(&self.names[found.pattern().as_usize() ^ 1]);
+            copied = found.end();
+        }
+        if copied == 0 {
+            return source;
+        }
+        output.push_str(&source[copied..]);
+        Cow::Owned(output)
+    }
+}
+
+static REFERENCES: LazyLock<MemberSwaps> = LazyLock::new(|| {
+    MemberSwaps::new(
+        MEMBER_NAMES
+            .iter()
+            .flat_map(|(owner, old, new)| [format!("{owner}->{old}"), format!("{owner}->{new}")])
+            .collect(),
+    )
+});
+
+static DECLARATIONS: LazyLock<BTreeMap<&str, MemberSwaps>> = LazyLock::new(|| {
+    let mut by_owner = BTreeMap::<_, Vec<_>>::new();
+    for &(owner, old, new) in MEMBER_NAMES {
+        by_owner
+            .entry(owner)
+            .or_default()
+            .extend([format!(" {old}\n"), format!(" {new}\n")]);
+    }
+    by_owner
+        .into_iter()
+        .map(|(owner, names)| (owner, MemberSwaps::new(names)))
+        .collect()
+});
+
+fn members(content: Cow<'_, str>) -> Cow<'_, str> {
+    let declarations = content
         .lines()
         .find(|line| line.starts_with(".class "))
         .and_then(|line| line.split_whitespace().last())
-        .unwrap_or_default();
-    for (owner, old, new) in [
-        ("LX/19ln;", "LIZLLL()LX/0TWr;", "LJLJJL()Lnx7/a;"),
-        (
-            "Lcom/ss/android/ugc/aweme/im/customize/wallpaper/vm/WallpaperSettingsViewModel;",
-            "w83(ZLX/03Vg;)Ljava/lang/Object;",
-            "ba3(ZLX/03Vg;)Ljava/lang/Object;",
-        ),
-        ("LX/0IIu;", "LJII()I", "LJFF()I"),
-        ("LX/0IIu;", "LJIIIIZZ()I", "LJIIJJI()I"),
-        (
-            "LX/0IIu;",
-            "LJIILJJIL(Landroid/content/Context;Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;)V",
-            "LJJIJL(Landroid/content/Context;Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;)V",
-        ),
-        (
-            "LX/0IIu;",
-            "LJIJI(Landroid/widget/TextView;)V",
-            "LJJJ(Landroid/widget/TextView;)V",
-        ),
-        ("LX/0IDD;", "LJJ()V", "LJIJJ()V"),
-        ("LX/0IDD;", "LJJJJLL()V", "LJJJJJ()V"),
-        (
-            "LX/0Bcu;",
-            "LIZJ(Z)Ljava/util/List;",
-            "LIZIZ(Z)Ljava/util/List;",
-        ),
-        (
-            "LX/1Dnz;",
-            "LJI()Ljava/util/List;",
-            "LJIILLIIL()Ljava/util/List;",
-        ),
-        (
-            "Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH;",
-            "e8(LX/0BcL;I)V",
-            "M7(LX/0BcL;I)V",
-        ),
-        (
-            "Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/viewholder/RecallMessageReusedUISlotAssem;",
-            "ur(LX/0BVO;Ljava/lang/String;)V",
-            "Er(LX/0BVO;Ljava/lang/String;)V",
-        ),
-        (
-            "Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/viewholder/RecallMessageReusedUISlotAssem;",
-            "wr(LX/0BVO;ZZ)V",
-            "Ir(LX/0BVO;ZZ)V",
-        ),
-        (
-            "LX/17TG;",
-            "LIZJ(LX/17Bg;)Ljava/util/List;",
-            "LIZIZ(LX/17Bg;)Ljava/util/List;",
-        ),
-        (
-            "Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/adapter/MessageListLongPressAssem;",
-            "EF1(LX/1Dpp;)V",
-            "oZ2(LX/1Dpp;)V",
-        ),
-    ] {
-        let swap = |text: String, from: String, to: String| {
-            text.replace(&from, "__FOTOK_MEMBER__")
-                .replace(&to, &from)
-                .replace("__FOTOK_MEMBER__", &to)
-        };
-        result = swap(result, format!("{owner}->{old}"), format!("{owner}->{new}"));
-        if class == owner {
-            result = swap(result, format!(" {old}\n"), format!(" {new}\n"));
-        }
+        .and_then(|owner| DECLARATIONS.get(owner));
+    let result = REFERENCES.apply(content);
+    if let Some(swaps) = declarations {
+        return swaps.apply(result);
     }
     result
 }
@@ -125,6 +176,16 @@ fn members(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn member_swaps_exchange_both_names_only_in_their_owner() {
+        let body = ".class public LX/0IIu;\n.method public LJII()I\n.method public LJFF()I\nLX/0IIu;->LJII()I LX/0IIu;->LJFF()I";
+        let expected = ".class public LX/0IIu;\n.method public LJFF()I\n.method public LJII()I\nLX/0IIu;->LJFF()I LX/0IIu;->LJII()I";
+        assert_eq!(members(body.into()), expected);
+        assert_eq!(members(expected.into()), body);
+        let unrelated = ".class public LX/Other;\n.method public LJII()I\n";
+        assert!(matches!(members(unrelated.into()), Cow::Borrowed(_)));
+    }
 
     #[test]
     fn current_and_reused_class_names_round_trip_without_collisions() {

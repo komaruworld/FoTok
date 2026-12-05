@@ -1,13 +1,14 @@
-use anyhow::{Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::bail;
 use regex::Regex;
 
 const GOOGLE_AUTH_CLASS: &str = "Lcom/bytedance/lobby/google/GoogleAuth;";
 const GOOGLE_LOGIN_FIX_MARKER: &str = "# FOTOK_GOOGLE_LOGIN_FIX";
 const GOOGLE_ONE_TAP_AUTH_CLASS: &str = "Lcom/bytedance/lobby/google/GoogleOneTapAuth;";
 
-pub(in crate::smali_patcher) fn patch_fotok_google_login(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_google_login(content: &str) -> TransformResult<'_> {
     if !is_target_class(content) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(concat!(
@@ -59,7 +60,7 @@ pub(in crate::smali_patcher) fn patch_fotok_google_login(content: &str) -> Resul
         bail!("Google auth class contains a partial or misplaced FoTok fix");
     }
     if replacements.is_empty() {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let replacement_count = replacements.len();
@@ -71,7 +72,7 @@ pub(in crate::smali_patcher) fn patch_fotok_google_login(content: &str) -> Resul
         cursor = end;
     }
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacement_count))
+    Ok((patched.into(), replacement_count))
 }
 
 fn is_target_class(content: &str) -> bool {

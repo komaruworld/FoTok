@@ -284,9 +284,9 @@ const COMPOSE_VERSION_FOOTER_METHOD_SIGNATURE: &str =
 const ACCENT_DRAWABLE_HOST_METHOD: &[u8] = b"LJI";
 const ACCENT_SET_COLOR_FILTER_METHOD: &[u8] = b"setColorFilter";
 const ACCENT_DRAWABLE_PAIR_METHOD: &[u8] = b"applyLikeDrawablePairAfterStock";
-const ACCENT_LOTTIE_HOST_METHOD: &[u8] = b"LJIILL";
-const ACCENT_LOTTIE_RESET_METHOD: &[u8] = b"LJII";
-const ACCENT_LOTTIE_METHOD: &[u8] = b"applyCurrentLikeLottie";
+const ACCENT_LOTTIE_HOST_METHOD: &[u8] = b"onDraw";
+const ACCENT_LOTTIE_RESET_METHOD: &[u8] = b"endLikeFrame";
+const ACCENT_LOTTIE_METHOD: &[u8] = b"beginLikeFrame";
 const ACCENT_MAIN_COMMENT_HOST_METHOD: &[u8] = b"LJIIJ";
 const ACCENT_MAIN_COMMENT_ICON_FIELD: &[u8] = b"LLJILJILJ";
 const ACCENT_MAIN_COMMENT_TEXT_FIELD: &[u8] = b"LLJJI";
@@ -1552,6 +1552,7 @@ impl DexSignals {
                 && contains_bytes(bytes, VERSION_FOOTER_METHOD)
                 && contains_bytes(bytes, ACCENT_DRAWABLE_PAIR_METHOD)
                 && contains_bytes(bytes, ACCENT_LOTTIE_METHOD)
+                && contains_bytes(bytes, ACCENT_LOTTIE_RESET_METHOD)
                 && contains_bytes(bytes, ACCENT_MAIN_COMMENT_METHOD)
                 && contains_bytes(bytes, ACCENT_COMPACT_COMMENT_METHOD)
                 && contains_identifier(bytes, ACCENT_PHOTO_COMMENT_METHOD)
@@ -2351,15 +2352,15 @@ Ldev/fotok/bridge/FoTokNativeJsonActions; appendMessageAction",
     fn detects_current_accent_hooks_only_with_unique_aliases() {
         let bridge = DexSignals::scan(
             "classes38.dex",
-            b"FoTokAccentView.java Ldev/fotok/bridge/FoTokAccentView; FoTokUi.java FoTokVersionText.java setFooterLabel applyLikeDrawablePairAfterStock applyCurrentLikeLottie applyMainCommentLikeChild applyCompactCommentLikeChild applyPhotoCommentLikeChild applyPhotoCommentLikeChildV2",
+            b"FoTokAccentView.java Ldev/fotok/bridge/FoTokAccentView; FoTokUi.java FoTokVersionText.java setFooterLabel applyLikeDrawablePairAfterStock beginLikeFrame endLikeFrame applyMainCommentLikeChild applyCompactCommentLikeChild applyPhotoCommentLikeChild applyPhotoCommentLikeChildV2",
         );
         let bridge_without_footer_call = DexSignals::scan(
             "classes38.dex",
-            b"FoTokAccentView.java Ldev/fotok/bridge/FoTokAccentView; FoTokUi.java FoTokVersionText.java applyLikeDrawablePairAfterStock applyCurrentLikeLottie applyMainCommentLikeChild applyCompactCommentLikeChild applyPhotoCommentLikeChild applyPhotoCommentLikeChildV2",
+            b"FoTokAccentView.java Ldev/fotok/bridge/FoTokAccentView; FoTokUi.java FoTokVersionText.java applyLikeDrawablePairAfterStock beginLikeFrame endLikeFrame applyMainCommentLikeChild applyCompactCommentLikeChild applyPhotoCommentLikeChild applyPhotoCommentLikeChildV2",
         );
         let drawable = DexSignals::scan(
             "classes12.dex",
-            b"LX/09TD; LJI setColorFilter Ldev/fotok/bridge/FoTokAccentView; applyLikeDrawablePairAfterStock LJIILL LJII applyCurrentLikeLottie",
+            b"LX/09TD; LJI setColorFilter Ldev/fotok/bridge/FoTokAccentView; applyLikeDrawablePairAfterStock onDraw beginLikeFrame endLikeFrame",
         );
         let comments = DexSignals::scan(
             "classes23.dex",
@@ -3505,7 +3506,7 @@ Ldev/fotok/bridge/FoTokNativeJsonActions; appendMessageAction",
             ),
             (
                 "classes2.dex",
-                b"SupportGroupVM LX/18z0; Ldev/fotok/bridge/FoTokSupportGroupHook; appendOpenDebugRvmp Lcom/bytedance/tux/drawable/TuxIconDrawable; Ldev/fotok/bridge/FoTokSettingsIcon; \x07resolve\x00 Lcom/ss/android/ugc/aweme/experiment/CommentStickerConsumptionSpecExp; fotok.comment_sticker_quick_save Lcom/ss/android/ugc/aweme/comment/model/CommentItemList; items Ldev/fotok/bridge/FoTokCommentFilter; filterList Ls8; Lcom/ss/android/ugc/aweme/im/contacts/api/model/IMUser; Ldev/fotok/bridge/FoTokCopyUidAction; Ldev/fotok/bridge/FoTokFeedFilter; addIfAllowed Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH; LX/0BcP; getSessionId Ldev/fotok/bridge/FoTokStreakScheduler; recordSession Ldev/fotok/bridge/FoTokStreakAuto; checkAndSendById LX/05Da; Lcom/ss/android/ugc/aweme/im/chatroom/unread/indicator/UnreadIndicatorFakeMsgProtocol; Lcom/ss/android/ugc/aweme/im/b2c/golive/GoLiveFakeMsgProtocol; Ldev/fotok/bridge/FoTokRssFakeMsgProtocol; LX/1Dnz; LJJJJLI Ldev/fotok/bridge/FoTokRssConversationBridge; resolveVisibleMessages LX/0Bfh; injectFallbackConversation LX/0Bcu; LX/0BcI; LIZJ LX/0Bgn; VOSnapshotPlugin$afterPageRegistered$1 LJJIIJ Ldev/fotok/bridge/FoTokRssInboxBridge; injectSessionRow Lcom/ss/android/ugc/aweme/im/core/chatlist/impl/engine/ChatListEngine; LJIILL LJJIJ Ldev/fotok/bridge/FoTokRssInboxUiBridge; injectSessionWrapper Lcom/ss/android/ugc/aweme/inbox/v2/InboxFragmentV2; onViewCreated Ldev/fotok/bridge/FoTokRssInboxView; attachInboxRow LX/0BVO; Ldev/fotok/bridge/FoTokMessageJson; remember Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/gif/StoreStickerCardReusedUISlot; Zp a:sticker_type Ldev/fotok/bridge/FoTokStickerModerationBypass; sanitize visibleStickerType LX/0l6D; Ldev/fotok/bridge/FoTokVersionText;->append(Ljava/lang/String;)Ljava/lang/String; LX/09TD; LJI setColorFilter LJIILL LJII Ldev/fotok/bridge/FoTokAccentView; applyLikeDrawablePairAfterStock applyCurrentLikeLottie LX/0H5B; LJIIJ LLJILJILJ LLJJI applyMainCommentLikeChild LX/1KbD; LJIIIIZZ LLILZLL LLJ applyCompactCommentLikeChild Lcom/ss/android/ugc/aweme/comment/photocomment/CommentInnerDiggAssem; Kp LLJJLIIIJLLLLLLLZ LLJLIL applyPhotoCommentLikeChild Lcom/ss/android/ugc/aweme/comment/photocomment/CommentInnerDiggAssemV2; applyPhotoCommentLikeChildV2 LX/03Pz; LIZ Lcom/bytedance/common/wschannel/model/WsChannelMsg; channelId Ldev/fotok/bridge/FoTokWsLogger; logSend Lcom/ss/android/ugc/aweme/im/typingindicator/timer/TypingStatusSenderTimer; LX/0COr; Lcom/ss/android/ugc/aweme/im/activity/status/sdk/core/ActivityStatusContainer; LX/1ISH; LX/0C2J; LX/1IOD; LX/07e2; Lcom/ss/android/ugc/profile/platform/base/viewmodel/ProfilePlatformViewModel; Ldev/fotok/bridge/FoTokPrivacy; hideTyping hideActivityStatus hideReadReceipts hideStoryViews hideProfileViews",
+                b"SupportGroupVM LX/18z0; Ldev/fotok/bridge/FoTokSupportGroupHook; appendOpenDebugRvmp Lcom/bytedance/tux/drawable/TuxIconDrawable; Ldev/fotok/bridge/FoTokSettingsIcon; \x07resolve\x00 Lcom/ss/android/ugc/aweme/experiment/CommentStickerConsumptionSpecExp; fotok.comment_sticker_quick_save Lcom/ss/android/ugc/aweme/comment/model/CommentItemList; items Ldev/fotok/bridge/FoTokCommentFilter; filterList Ls8; Lcom/ss/android/ugc/aweme/im/contacts/api/model/IMUser; Ldev/fotok/bridge/FoTokCopyUidAction; Ldev/fotok/bridge/FoTokFeedFilter; addIfAllowed Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH; LX/0BcP; getSessionId Ldev/fotok/bridge/FoTokStreakScheduler; recordSession Ldev/fotok/bridge/FoTokStreakAuto; checkAndSendById LX/05Da; Lcom/ss/android/ugc/aweme/im/chatroom/unread/indicator/UnreadIndicatorFakeMsgProtocol; Lcom/ss/android/ugc/aweme/im/b2c/golive/GoLiveFakeMsgProtocol; Ldev/fotok/bridge/FoTokRssFakeMsgProtocol; LX/1Dnz; LJJJJLI Ldev/fotok/bridge/FoTokRssConversationBridge; resolveVisibleMessages LX/0Bfh; injectFallbackConversation LX/0Bcu; LX/0BcI; LIZJ LX/0Bgn; VOSnapshotPlugin$afterPageRegistered$1 LJJIIJ Ldev/fotok/bridge/FoTokRssInboxBridge; injectSessionRow Lcom/ss/android/ugc/aweme/im/core/chatlist/impl/engine/ChatListEngine; LJIILL LJJIJ Ldev/fotok/bridge/FoTokRssInboxUiBridge; injectSessionWrapper Lcom/ss/android/ugc/aweme/inbox/v2/InboxFragmentV2; onViewCreated Ldev/fotok/bridge/FoTokRssInboxView; attachInboxRow LX/0BVO; Ldev/fotok/bridge/FoTokMessageJson; remember Lcom/ss/android/ugc/aweme/im/sdk/chat/ui/gif/StoreStickerCardReusedUISlot; Zp a:sticker_type Ldev/fotok/bridge/FoTokStickerModerationBypass; sanitize visibleStickerType LX/0l6D; Ldev/fotok/bridge/FoTokVersionText;->append(Ljava/lang/String;)Ljava/lang/String; LX/09TD; LJI setColorFilter LJIILL LJII Ldev/fotok/bridge/FoTokAccentView; applyLikeDrawablePairAfterStock onDraw beginLikeFrame endLikeFrame LX/0H5B; LJIIJ LLJILJILJ LLJJI applyMainCommentLikeChild LX/1KbD; LJIIIIZZ LLILZLL LLJ applyCompactCommentLikeChild Lcom/ss/android/ugc/aweme/comment/photocomment/CommentInnerDiggAssem; Kp LLJJLIIIJLLLLLLLZ LLJLIL applyPhotoCommentLikeChild Lcom/ss/android/ugc/aweme/comment/photocomment/CommentInnerDiggAssemV2; applyPhotoCommentLikeChildV2 LX/03Pz; LIZ Lcom/bytedance/common/wschannel/model/WsChannelMsg; channelId Ldev/fotok/bridge/FoTokWsLogger; logSend Lcom/ss/android/ugc/aweme/im/typingindicator/timer/TypingStatusSenderTimer; LX/0COr; Lcom/ss/android/ugc/aweme/im/activity/status/sdk/core/ActivityStatusContainer; LX/1ISH; LX/0C2J; LX/1IOD; LX/07e2; Lcom/ss/android/ugc/profile/platform/base/viewmodel/ProfilePlatformViewModel; Ldev/fotok/bridge/FoTokPrivacy; hideTyping hideActivityStatus hideReadReceipts hideStoryViews hideProfileViews",
             ),
             ("classes3.dex", bridge_fixture()),
             (

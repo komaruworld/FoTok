@@ -1,4 +1,5 @@
-use anyhow::{Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::bail;
 
 const OFFLINE_COUNT_CLASS: &str = ".class public final LX/09zC;";
 const OFFLINE_COUNT_METHOD: &str = ".method public static LJFF()Ljava/util/List;";
@@ -177,23 +178,21 @@ const OFFLINE_ENUM_INSERTION: &str = r#"    # FOTOK_OFFLINE_LIMIT_ENUMS
     aput-object v2, v1, v4
 "#;
 
-pub(in crate::smali_patcher) fn patch_fotok_offline_limits(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_offline_limits(content: &str) -> TransformResult<'_> {
     if content.contains(OFFLINE_COUNT_CLASS) {
         return patch_offline_count_list(content);
     }
     if content.contains(OFFLINE_ENUM_CLASS) {
         return patch_offline_enum(content);
     }
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-fn patch_offline_count_list(content: &str) -> Result<(String, usize)> {
+fn patch_offline_count_list(content: &str) -> TransformResult<'_> {
     let existing_calls = content.matches(OFFLINE_COUNT_CALL).count();
     let marker_count = content.matches(OFFLINE_COUNT_MARKER).count();
     if existing_calls == 3 && marker_count <= 3 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if existing_calls != 0 || marker_count != 0 {
         bail!(
@@ -228,10 +227,10 @@ fn patch_offline_count_list(content: &str) -> Result<(String, usize)> {
     patched.push_str(&content[..method_start]);
     patched.push_str(&patched_method);
     patched.push_str(&content[method_end..]);
-    Ok((patched, return_count))
+    Ok((patched.into(), return_count))
 }
 
-fn patch_offline_enum(content: &str) -> Result<(String, usize)> {
+fn patch_offline_enum(content: &str) -> TransformResult<'_> {
     let marker_count = content.matches(OFFLINE_ENUM_MARKER).count();
     let fixed_name_count = OFFLINE_ENUM_FIXED_NAMES
         .iter()
@@ -242,7 +241,7 @@ fn patch_offline_enum(content: &str) -> Result<(String, usize)> {
         && custom_name_count == 0
         && marker_count <= 1
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let previous_fixed_name_count = OFFLINE_ENUM_PREVIOUS_FIXED_NAMES
         .iter()
@@ -289,12 +288,14 @@ fn patch_offline_enum(content: &str) -> Result<(String, usize)> {
 
     let replacement = format!("{OFFLINE_ENUM_INSERTION}\n{OFFLINE_ENUM_ARRAY_STORE}");
     Ok((
-        content.replacen(OFFLINE_ENUM_ARRAY_STORE, &replacement, 1),
+        content
+            .replacen(OFFLINE_ENUM_ARRAY_STORE, &replacement, 1)
+            .into(),
         1,
     ))
 }
 
-fn migrate_custom_offline_enum(content: &str, marker_count: usize) -> Result<(String, usize)> {
+fn migrate_custom_offline_enum(content: &str, marker_count: usize) -> TransformResult<'_> {
     if marker_count > 1 {
         bail!("custom offline enum contains {marker_count} FoTok markers");
     }
@@ -328,7 +329,7 @@ fn migrate_custom_offline_enum(content: &str, marker_count: usize) -> Result<(St
     migrated.push_str(OFFLINE_ENUM_INSERTION);
     migrated.push('\n');
     migrated.push_str(&content[insertion_end..]);
-    Ok((migrated, 1))
+    Ok((migrated.into(), 1))
 }
 
 #[cfg(test)]

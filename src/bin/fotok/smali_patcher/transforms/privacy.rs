@@ -1,3 +1,4 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Result, bail};
 use regex::Regex;
 
@@ -122,14 +123,12 @@ struct GuardSpec {
     instructions: &'static str,
 }
 
-pub(in crate::smali_patcher) fn patch_fotok_privacy_guards(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_privacy_guards(content: &str) -> TransformResult<'_> {
     if let Some(result) = v48::patch(content) {
         return result;
     }
     if crate::class_profile::tiktok_version() == "48.0.4" {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     if content.contains(STORY_CLASS) {
         return patch_story_view_reporter(content);
@@ -158,10 +157,10 @@ pub(in crate::smali_patcher) fn patch_fotok_privacy_guards(
     if content.contains(READ_LEGACY_CLASS) {
         return patch_legacy_read_receipt_sender(content);
     }
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-fn patch_story_view_reporter(content: &str) -> Result<(String, usize)> {
+fn patch_story_view_reporter(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".implements LX/07e1;",
@@ -195,7 +194,7 @@ fn patch_story_view_reporter(content: &str) -> Result<(String, usize)> {
                 "{STORY_METHOD} contains {marker_count} privacy markers and {label_count} labels"
             );
         }
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if method_call_count != 0 || total_call_count != 0 || marker_count != 0 || label_count != 0 {
         bail!("{STORY_METHOD} contains a partial or misplaced privacy guard");
@@ -229,10 +228,10 @@ fn patch_story_view_reporter(content: &str) -> Result<(String, usize)> {
     patched.push_str(&content[..method_bounds.0]);
     patched.push_str(&patched_method);
     patched.push_str(&content[method_bounds.1..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
-fn patch_profile_view_reporter(content: &str) -> Result<(String, usize)> {
+fn patch_profile_view_reporter(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".super Lcom/ss/android/ugc/aweme/standard/vm/IProfilePlatformVM;",
@@ -255,7 +254,7 @@ fn patch_profile_view_reporter(content: &str) -> Result<(String, usize)> {
         if marker_count > 1 {
             bail!("{PROFILE_METHOD} contains {marker_count} privacy markers");
         }
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if method_call_count != 0 || total_call_count != 0 || marker_count != 0 {
         bail!("{PROFILE_METHOD} contains a partial or misplaced privacy guard");
@@ -273,10 +272,10 @@ fn patch_profile_view_reporter(content: &str) -> Result<(String, usize)> {
     patched.push_str(&content[..method_bounds.0]);
     patched.push_str(&patched_method);
     patched.push_str(&content[method_bounds.1..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
-fn patch_typing_status_sender(content: &str) -> Result<(String, usize)> {
+fn patch_typing_status_sender(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".implements Lcom/ss/android/ugc/aweme/im/chatroom/api/typingindicator/ITypingStatusSenderTimer;",
@@ -320,7 +319,7 @@ fn patch_typing_status_sender(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_activity_status_fetcher(content: &str) -> Result<(String, usize)> {
+fn patch_activity_status_fetcher(content: &str) -> TransformResult<'_> {
     require_anchor(content, ".implements LX/0IZ6;", "activity-fetch interface")?;
     require_anchor(
         content,
@@ -361,7 +360,7 @@ fn patch_activity_status_fetcher(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_activity_status_service(content: &str) -> Result<(String, usize)> {
+fn patch_activity_status_service(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".implements Lcom/ss/android/ugc/aweme/im/activity/status/sdk/api/ActivityStatusService;",
@@ -409,7 +408,7 @@ fn patch_activity_status_service(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_activity_status_reporter(content: &str) -> Result<(String, usize)> {
+fn patch_activity_status_reporter(content: &str) -> TransformResult<'_> {
     require_anchor(content, ".implements LX/0COq;", "activity-status interface")?;
     require_anchor(
         content,
@@ -467,34 +466,34 @@ fn patch_activity_status_reporter(content: &str) -> Result<(String, usize)> {
     )?;
 
     let network_method_bounds = exact_method_bounds(&patched, ACTIVITY_NETWORK_METHOD)?;
-    let (patched, network_replacements) = patch_method_entry(
-        &patched,
-        network_method_bounds,
-        GuardSpec {
-            bridge_call: ACTIVITY_GUARD_CALL,
-            label: ACTIVITY_NETWORK_GUARD_LABEL,
-            marker: ACTIVITY_NETWORK_GUARD_MARKER,
-            method_header: ACTIVITY_NETWORK_METHOD,
-            expected_total_calls: 2,
-            parameter_slots: 5,
-            required_locals: 1,
-            instructions: concat!(
-                "    # FOTOK_PRIVACY_HIDE_ACTIVITY_NETWORK\n",
-                "    invoke-static {}, Ldev/fotok/bridge/FoTokPrivacy;->hideActivityStatus()Z\n\n",
-                "    move-result v0\n\n",
-                "    if-eqz v0, :fotok_privacy_activity_network_continue\n\n",
-                "    new-instance v0, Ljava/util/ArrayList;\n\n",
-                "    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V\n\n",
-                "    return-object v0\n\n",
-                "    :fotok_privacy_activity_network_continue\n\n",
-            ),
-        },
-    )?;
-
-    Ok((patched, entry_replacements + network_replacements))
+    super::chain_patch((patched, entry_replacements), |text| {
+        patch_method_entry(
+            text,
+            network_method_bounds,
+            GuardSpec {
+                bridge_call: ACTIVITY_GUARD_CALL,
+                label: ACTIVITY_NETWORK_GUARD_LABEL,
+                marker: ACTIVITY_NETWORK_GUARD_MARKER,
+                method_header: ACTIVITY_NETWORK_METHOD,
+                expected_total_calls: 2,
+                parameter_slots: 5,
+                required_locals: 1,
+                instructions: concat!(
+                    "    # FOTOK_PRIVACY_HIDE_ACTIVITY_NETWORK\n",
+                    "    invoke-static {}, Ldev/fotok/bridge/FoTokPrivacy;->hideActivityStatus()Z\n\n",
+                    "    move-result v0\n\n",
+                    "    if-eqz v0, :fotok_privacy_activity_network_continue\n\n",
+                    "    new-instance v0, Ljava/util/ArrayList;\n\n",
+                    "    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V\n\n",
+                    "    return-object v0\n\n",
+                    "    :fotok_privacy_activity_network_continue\n\n",
+                ),
+            },
+        )
+    })
 }
 
-fn patch_single_read_receipt_sender(content: &str) -> Result<(String, usize)> {
+fn patch_single_read_receipt_sender(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".field public final LIZ:LX/0BOS;",
@@ -556,7 +555,7 @@ fn patch_single_read_receipt_sender(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_batch_read_receipt_sender(content: &str) -> Result<(String, usize)> {
+fn patch_batch_read_receipt_sender(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".field public final LIZLLL:I",
@@ -604,7 +603,7 @@ fn patch_batch_read_receipt_sender(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_legacy_read_receipt_sender(content: &str) -> Result<(String, usize)> {
+fn patch_legacy_read_receipt_sender(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".super LX/0BzU;",
@@ -656,7 +655,7 @@ fn patch_method_entry(
     content: &str,
     method_bounds: (usize, usize),
     spec: GuardSpec,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method = &content[method_bounds.0..method_bounds.1];
     let method_call_count = method.matches(spec.bridge_call).count();
     let total_call_count = content.matches(spec.bridge_call).count();
@@ -670,7 +669,7 @@ fn patch_method_entry(
                 spec.method_header,
             );
         }
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if method_call_count != 0
         || total_call_count >= spec.expected_total_calls
@@ -728,7 +727,7 @@ fn patch_method_entry(
     patched.push_str(&content[..insertion]);
     patched.push_str(spec.instructions);
     patched.push_str(&content[insertion..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 fn exact_method_bounds(content: &str, method_header: &str) -> Result<(usize, usize)> {

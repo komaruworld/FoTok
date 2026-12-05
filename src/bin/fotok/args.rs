@@ -11,6 +11,24 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Create a binary update from a pair of final, signed APKs.
+    OtaCreate {
+        #[arg(long)]
+        base: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Reconstruct and verify the target APK without changing the source APK.
+    OtaApply {
+        #[arg(long)]
+        base: PathBuf,
+        #[arg(long)]
+        patch: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Decode DEX classes to Smali for patching (without debug events).
     DisassembleDex {
         dex: PathBuf,

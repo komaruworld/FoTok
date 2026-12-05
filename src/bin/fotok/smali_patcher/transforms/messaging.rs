@@ -1,4 +1,5 @@
-use anyhow::{Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::bail;
 use regex::Regex;
 
 const RECALL_ROW_CLASS: &str =
@@ -8,9 +9,9 @@ const MEDIA_INFO_CAPTURE_MARKER: &str = "# FOTOK_MESSAGE_MEDIA_INFO_CAPTURE";
 
 pub(in crate::smali_patcher) fn patch_fotok_message_json_capture(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains(IM_MESSAGE_DESCRIPTOR) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(r#"(?s)\.method\b.*?\.end method"#)?;
@@ -62,17 +63,17 @@ pub(in crate::smali_patcher) fn patch_fotok_message_json_capture(
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_message_media_info_capture(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(MEDIA_INFO_CAPTURE_MARKER)
         || !content.contains("->media_info_list:")
         || !content.contains("LX/0BVO;->setAttachments(Ljava/util/List;)V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     // Both versions retain the raw media list in v2 through the conversion.
     // Capture it only at the setter immediately consuming that conversion result.
@@ -96,22 +97,22 @@ pub(in crate::smali_patcher) fn patch_fotok_message_media_info_capture(
         }
         let mut patched = content.to_owned();
         patched.insert_str(call.end(), &format!("\n\n    {MEDIA_INFO_CAPTURE_MARKER}\n    invoke-static {{{}, v2}}, Ldev/fotok/bridge/FoTokMessageJson;->captureMediaInfo(Ljava/lang/Object;Ljava/util/List;)V", &captures[1]));
-        return Ok((patched, 1));
+        return Ok((patched.into(), 1));
     }
-    Ok((content.to_owned(), 0))
+    Ok((content.into(), 0))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_deleted_message_recall_row(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let is_recall_row = content
         .lines()
         .any(|line| line.starts_with(".class ") && line.ends_with(RECALL_ROW_CLASS));
     if !is_recall_row || !content.contains(IM_MESSAGE_DESCRIPTOR) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if content.contains(RECALL_BIND_MARKER) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(r#"(?s)\.method\b.*?\.end method"#)?;
@@ -177,7 +178,7 @@ pub(in crate::smali_patcher) fn patch_fotok_deleted_message_recall_row(
     }
 
     patched.push_str(&content[cursor..]);
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn message_parameter_register(method: &str) -> Option<usize> {

@@ -2,6 +2,7 @@ package dev.fotok.bridge;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
@@ -15,6 +16,8 @@ import java.util.WeakHashMap;
 /** Applies FoTok accents at TikTok's own icon and badge binding points. */
 public final class FoTokAccentView {
     private static final WeakHashMap<View, Integer> layerColors = new WeakHashMap<>();
+    private static int likeFrameColor;
+    private static Paint likeFramePaint;
 
     private FoTokAccentView() {}
 
@@ -25,13 +28,50 @@ public final class FoTokAccentView {
         }
     }
 
-    public static void applyCurrentLikeLottie(ImageView view, boolean animation) {
-        applyBrandLayer(view, animation ? FoTokAccent.resolveLikes(view.getContext()) : 0);
+    public static int beginLikeFrame(ImageView view, Canvas canvas) {
+        int color = FoTokAccent.resolveLikes(view.getContext());
+        if (color == 0) {
+            return -1;
+        }
+        if (color != likeFrameColor) {
+            likeFramePaint = brandPaint(color);
+            likeFrameColor = color;
+        }
+        return canvas.saveLayer(0, 0, view.getWidth(), view.getHeight(), likeFramePaint);
+    }
+
+    public static void endLikeFrame(Canvas canvas, int layer) {
+        if (layer >= 0) {
+            canvas.restoreToCount(layer);
+        }
+    }
+
+    public static int doubleTapLikeColor(View view, int stockColor) {
+        int color = FoTokAccent.resolveLikes(view.getContext());
+        return color == 0 ? stockColor : color;
+    }
+
+    public static void applyDoubleTapLikeDrawable(ImageView view) {
+        int color = FoTokAccent.resolveLikes(view.getContext());
+        if (color == 0) {
+            view.clearColorFilter();
+        } else {
+            view.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        }
     }
 
     public static void applyFollowBadge(View view) {
         if (view != null) {
             applyBrandLayer(view, optionalColor(view, "fotok.accent.follow"));
+        }
+    }
+
+    public static void applyFriendsDot(ImageView dot, String tab) {
+        if ("FRIENDS_TAB".equals(tab) && FoTokDynamicColors.resources != null) {
+            int color = FoTokAccent.elementColor(dot.getContext());
+            if (color != 0) {
+                dot.setImageTintList(ColorStateList.valueOf(color));
+            }
         }
     }
 
@@ -47,7 +87,7 @@ public final class FoTokAccentView {
     private static int optionalColor(View view, String key) {
         Context context = view.getContext();
         return context.getSharedPreferences("fotok", Context.MODE_PRIVATE).getBoolean(key, false)
-                ? FoTokAccent.color(context) : 0;
+                ? FoTokAccent.elementColor(context) : 0;
     }
 
     private static void applyBrandLayer(View view, int color) {
@@ -63,6 +103,11 @@ public final class FoTokAccentView {
             return;
         }
 
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, brandPaint(color));
+        layerColors.put(view, color);
+    }
+
+    private static Paint brandPaint(int color) {
         // The PNG and Lottie artwork mix #FE2C55 with white and neutral shadows.
         // R - G measures the brand component and vanishes on the neutral pixels.
         float red = (Color.red(color) - 254) / 210f;
@@ -75,8 +120,7 @@ public final class FoTokAccentView {
                 blue, -blue, 1, 0, 0,
                 0, 0, 0, 1, 0
         }));
-        view.setLayerType(View.LAYER_TYPE_HARDWARE, paint);
-        layerColors.put(view, color);
+        return paint;
     }
 
     private static void applyCommentLike(Object child, Boolean liked) {

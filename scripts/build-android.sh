@@ -102,6 +102,10 @@ if [[ ${#linkers[@]} -ne 1 || ! -x "${linkers[0]}" ]]; then
 fi
 
 export "${CARGO_LINKER_ENV}=${linkers[0]}"
+# Native dependencies, including the OTA decompressor, need the same target as rustc.
+cc_target="${TARGET//-/_}"
+export "CC_${cc_target}=${linkers[0]}"
+export "AR_${cc_target}=$(dirname "${linkers[0]}")/llvm-ar"
 
 cd "${ROOT_DIR}"
 

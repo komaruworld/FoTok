@@ -51,7 +51,7 @@ fn avatar_activities_attach_download_without_application_callbacks() {
         let unrelated = smali.replace(name, "OtherActivity");
         assert_eq!(
             patch_fotok_avatar_activity(&unrelated).unwrap(),
-            (unrelated, 0)
+            (unrelated.as_str().into(), 0)
         );
     }
 }
@@ -90,7 +90,10 @@ fn profile_navigation_repairs_data_before_native_components_are_created() {
         patch_fotok_profile_navigation(&smali.replace(".registers 4", ".registers 3")).is_err()
     );
     let other = smali.replace("LX/0OSs;", "LX/Other;");
-    assert_eq!(patch_fotok_profile_navigation(&other).unwrap(), (other, 0));
+    assert_eq!(
+        patch_fotok_profile_navigation(&other).unwrap(),
+        (other.as_str().into(), 0)
+    );
 }
 
 #[test]

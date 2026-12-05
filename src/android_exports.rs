@@ -1,10 +1,11 @@
 use std::ffi::{CString, c_char, c_int, c_void};
+use std::path::Path;
 use std::ptr;
 
-use crate::profile::RegionProfile;
+use crate::{palette_styles, profile::RegionProfile};
 use jni::JNIEnv;
 use jni::objects::{JClass, JString};
-use jni::sys::jstring;
+use jni::sys::{jint, jintArray, jstring};
 
 fn c_string_or_null(value: &str) -> *mut c_char {
     match CString::new(value) {
@@ -133,4 +134,44 @@ fn jni_new_string(env: &mut JNIEnv, value: &str) -> jstring {
         Ok(value) => value.into_raw(),
         Err(_) => ptr::null_mut(),
     }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_fotok_bridge_FoTokOtaClient_applyPatch(
+    mut env: JNIEnv,
+    _class: JClass,
+    base: JString,
+    patch: JString,
+    output: JString,
+) -> jni::sys::jboolean {
+    let paths = [base, patch, output].map(|value| env.get_string(&value).ok().map(String::from));
+    let [Some(base), Some(patch), Some(output)] = paths else {
+        return jni::sys::JNI_FALSE;
+    };
+    match crate::ota_patch::apply(Path::new(&base), Path::new(&patch), Path::new(&output)) {
+        Ok(()) => jni::sys::JNI_TRUE,
+        Err(_) => jni::sys::JNI_FALSE,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_fotok_bridge_FoTokPaletteStyles_nativeColors(
+    mut env: JNIEnv,
+    _class: JClass,
+    seed: jint,
+    style: JString,
+) -> jintArray {
+    let Ok(style) = env.get_string(&style) else {
+        return ptr::null_mut();
+    };
+    let Some(colors) = palette_styles::colors(seed as u32, &style.to_string_lossy()) else {
+        return ptr::null_mut();
+    };
+    let Ok(array) = env.new_int_array(colors.len() as jint) else {
+        return ptr::null_mut();
+    };
+    if env.set_int_array_region(&array, 0, &colors).is_err() {
+        return ptr::null_mut();
+    }
+    array.into_raw()
 }

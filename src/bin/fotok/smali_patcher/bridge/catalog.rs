@@ -552,6 +552,10 @@ const FOTOK_TIKTOK_YOU_FILTER_SMALI: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/android/smali/dev/fotok/bridge/feed/FoTokTikTokYouFilter.smali"
 ));
+const FOTOK_MESSAGE_TIME_SMALI: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/android/smali/dev/fotok/bridge/messages/FoTokMessageTime.smali"
+));
 const FOTOK_GROUPS_SMALI: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/android/smali/dev/fotok/bridge/messages/FoTokGroups.smali"
@@ -920,6 +924,10 @@ const FOTOK_COLOR_UI_SMALI: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/android/smali/dev/fotok/bridge/appearance/colors/FoTokColorUi.smali"
 ));
+const FOTOK_DYNAMIC_COLORS_SMALI: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/android/smali/dev/fotok/bridge/appearance/colors/FoTokDynamicColors.smali"
+));
 const FOTOK_FONT_PREVIEW_ROW_SMALI: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/android/smali/dev/fotok/bridge/appearance/fonts/FoTokFontPreviewRow.smali"
@@ -1234,6 +1242,12 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ("FoTokCommentFilterUi.smali", FOTOK_COMMENT_FILTER_UI_SMALI),
     ("FoTokCommentTime.smali", FOTOK_COMMENT_TIME_SMALI),
     (
+        "FoTokCommentTimeLayout.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/comments/FoTokCommentTimeLayout.smali"
+        ),
+    ),
+    (
         "FoTokCommentTimeClick.smali",
         FOTOK_COMMENT_TIME_CLICK_SMALI,
     ),
@@ -1248,6 +1262,13 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
         FOTOK_NOTIFICATION_FILTER_SMALI,
     ),
     ("FoTokTikTokYouFilter.smali", FOTOK_TIKTOK_YOU_FILTER_SMALI),
+    ("FoTokMessageTime.smali", FOTOK_MESSAGE_TIME_SMALI),
+    (
+        "FoTokMessageTimeLayout.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/messages/FoTokMessageTimeLayout.smali"
+        ),
+    ),
     ("FoTokGroups.smali", FOTOK_GROUPS_SMALI),
     ("FoTokBubbles.smali", FOTOK_BUBBLES_SMALI),
     ("FoTokAbOverrides.smali", FOTOK_AB_OVERRIDES_SMALI),
@@ -1432,6 +1453,13 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ("FoTokToggleClick.smali", FOTOK_TOGGLE_CLICK_SMALI),
     ("FoTokDeviceInfoClick.smali", FOTOK_DEVICE_INFO_CLICK_SMALI),
     ("FoTokCreditsClick.smali", FOTOK_CREDITS_CLICK_SMALI),
+    (
+        "FoTokUpdatesClick.smali",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/android/smali/dev/fotok/bridge/settings/FoTokUpdatesClick.smali"
+        )),
+    ),
     ("FoTokUrlClick.smali", FOTOK_URL_CLICK_SMALI),
     ("FoTokOpenLogsClick.smali", FOTOK_OPEN_LOGS_CLICK_SMALI),
     ("FoTokNewsClick.smali", FOTOK_NEWS_CLICK_SMALI),
@@ -1454,6 +1482,31 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ("FoTokColorScopeClick.smali", FOTOK_COLOR_SCOPE_CLICK_SMALI),
     ("FoTokColorResetClick.smali", FOTOK_COLOR_RESET_CLICK_SMALI),
     ("FoTokColorUi.smali", FOTOK_COLOR_UI_SMALI),
+    ("FoTokDynamicColors.smali", FOTOK_DYNAMIC_COLORS_SMALI),
+    (
+        "FoTokPaletteStyleClick.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/appearance/colors/FoTokPaletteStyleClick.smali"
+        ),
+    ),
+    (
+        "FoTokPaletteStyles.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/appearance/colors/FoTokPaletteStyles.smali"
+        ),
+    ),
+    (
+        "FoTokPaletteTable.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/appearance/colors/FoTokPaletteTable.smali"
+        ),
+    ),
+    (
+        "FoTokWallpaperTheme.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/appearance/colors/FoTokWallpaperTheme.smali"
+        ),
+    ),
     ("FoTokLanguage.smali", FOTOK_LANGUAGE_SMALI),
     ("FoTokLanguageClick.smali", FOTOK_LANGUAGE_CLICK_SMALI),
     ("FoTokUi.smali", FOTOK_UI_SMALI),

@@ -42,6 +42,19 @@
 .method public static getBgColor(Z)I
     .registers 4
 
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :stock
+    if-eqz p0, :wallpaper_light
+    sget v1, Landroid/R$color;->system_accent1_900:I
+    goto :wallpaper
+    :wallpaper_light
+    sget v1, Landroid/R$color;->system_accent1_10:I
+    :wallpaper
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
+    move-result v0
+    return v0
+    :stock
+
     if-eqz p0, :light
 
     const/16 p0, 0xf
@@ -72,6 +85,19 @@
 
 .method public static getCardColor(Z)I
     .registers 4
+
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :stock
+    if-eqz p0, :wallpaper_light
+    sget v1, Landroid/R$color;->system_accent1_800:I
+    goto :wallpaper
+    :wallpaper_light
+    sget v1, Landroid/R$color;->system_accent1_50:I
+    :wallpaper
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
+    move-result v0
+    return v0
+    :stock
 
     if-eqz p0, :light
 
@@ -104,6 +130,19 @@
 .method public static getTextPrimaryColor(Z)I
     .registers 4
 
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :stock
+    if-eqz p0, :wallpaper_light
+    sget v1, Landroid/R$color;->system_neutral1_50:I
+    goto :wallpaper
+    :wallpaper_light
+    sget v1, Landroid/R$color;->system_neutral1_900:I
+    :wallpaper
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
+    move-result v0
+    return v0
+    :stock
+
     if-eqz p0, :light
 
     const/16 p0, 0xf0
@@ -134,6 +173,19 @@
 
 .method public static getTextSecondaryColor(Z)I
     .registers 4
+
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :stock
+    if-eqz p0, :wallpaper_light
+    sget v1, Landroid/R$color;->system_neutral2_200:I
+    goto :wallpaper
+    :wallpaper_light
+    sget v1, Landroid/R$color;->system_neutral2_700:I
+    :wallpaper
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
+    move-result v0
+    return v0
+    :stock
 
     if-eqz p0, :light
 
@@ -166,6 +218,19 @@
 .method public static getAccentColor(Z)I
     .registers 4
 
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :stock
+    if-eqz p0, :wallpaper_light
+    sget v1, Landroid/R$color;->system_accent1_200:I
+    goto :wallpaper
+    :wallpaper_light
+    sget v1, Landroid/R$color;->system_accent1_600:I
+    :wallpaper
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
+    move-result v0
+    return v0
+    :stock
+
     if-eqz p0, :light
 
     const/16 p0, 0xc8
@@ -196,6 +261,19 @@
 
 .method public static getDividerColor(Z)I
     .registers 4
+
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :stock
+    if-eqz p0, :wallpaper_light
+    sget v1, Landroid/R$color;->system_neutral2_800:I
+    goto :wallpaper
+    :wallpaper_light
+    sget v1, Landroid/R$color;->system_neutral2_100:I
+    :wallpaper
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
+    move-result v0
+    return v0
+    :stock
 
     if-eqz p0, :light
 

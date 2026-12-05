@@ -1,13 +1,13 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::Regex;
 
 pub(in crate::smali_patcher) fn patch_fotok_rss_scheduler_start(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains(".super Landroid/app/Application;")
         || !content.contains("attachBaseContext(Landroid/content/Context;)V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let mut insertion = String::new();
@@ -28,24 +28,24 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_scheduler_start(
     }
 
     if insertion.is_empty() {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)(?P<method>\.method\s+[^\n]*attachBaseContext\(Landroid/content/Context;\)V\s+\.registers\s+\d+.*?\.end method)"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = method_match.as_str();
     if !method.contains("Landroid/app/Application;->attachBaseContext(Landroid/content/Context;)V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let return_pattern = Regex::new(r#"(?m)(?P<indent>\s*)return-void"#)?;
     let Some(return_captures) = return_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let return_match = return_captures.get(0).expect("return capture");
     let indent = return_captures
@@ -79,5 +79,5 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_scheduler_start(
         0
     };
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }

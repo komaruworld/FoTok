@@ -43,6 +43,18 @@ fn like_selector_tints_only_the_checked_child() {
 }
 
 #[test]
+fn direct_feed_like_animation_tints_the_filled_drawable_once() {
+    let owner = crate::class_profile::classes().like_drawable.as_str();
+    let source = format!(
+        ".class public {owner}\n    invoke-static {{v0, p2}}, {owner}->LJII(Landroid/content/Context;Lcom/ss/android/ugc/aweme/feed/model/Aweme;)Landroid/graphics/drawable/Drawable;\n    move-result-object v1\n    invoke-virtual {{p0}}, Landroid/view/View;->getContext()Landroid/content/Context;\n"
+    );
+    let (patched, count) = patch_fotok_like_state_drawables(&source).unwrap();
+    assert_eq!(count, 1);
+    assert!(patched.contains("invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokAccentView;->applyLikeDrawablePairAfterStock"));
+    assert_eq!(patch_fotok_like_state_drawables(&patched).unwrap().1, 0);
+}
+
+#[test]
 fn patch_fotok_comment_like_widget_tints_current_comment_view_children() {
     let smali = r#".class public final LX/0H5B;
 .super Landroid/widget/FrameLayout;
@@ -467,12 +479,35 @@ fn patch_fotok_comment_clipboard_attribution_ignores_unrelated_methods() {
 }
 
 #[test]
-fn feed_animation_color_follows_drawable_replacement() {
-    let source = ".class public LX/09TD;\n.super LX/09SA;\n.method public final LJIIJ()V\n    .registers 3\n    instance-of v0, v1, LX/00R6;\n    return-void\n.end method\n";
+fn feed_animation_colors_the_current_lottie_frame() {
+    let source = ".class public LX/09TD;\n.super LX/09SA;\n.method public onDraw(Landroid/graphics/Canvas;)V\n    .registers 3\n    :try_start_0\n    invoke-super {p0, p1}, LX/09SA;->onDraw(Landroid/graphics/Canvas;)V\n    return-void\n    throw v0\n.end method\n";
     let (patched, count) = patch_fotok_like_lottie_animation(source).unwrap();
     assert_eq!(count, 1);
-    assert!(patched.contains("instance-of v0, p1, LX/00R6;"));
-    assert!(patched.contains("applyCurrentLikeLottie(Landroid/widget/ImageView;Z)V"));
+    assert!(patched.contains("instance-of v0, v0, LX/00R6;"));
+    assert!(
+        patched.contains("beginLikeFrame(Landroid/widget/ImageView;Landroid/graphics/Canvas;)I")
+    );
+    assert_eq!(patched.matches("->endLikeFrame(").count(), 2);
+    assert_eq!(patch_fotok_like_lottie_animation(&patched).unwrap().1, 0);
+}
+
+#[test]
+fn double_tap_colors_stock_drawables_and_theme_tints() {
+    let source = r#".class public LX/05zn;
+.method public final LIZJ(FFLcom/ss/android/ugc/aweme/feed/model/Aweme;)V
+    invoke-virtual {v2, v0}, Lcom/bytedance/tux/icon/TuxIconView;->setTintColor(I)V
+    sget-object v0, LX/05zn;->LLJLIL:Landroid/graphics/drawable/Drawable;
+    invoke-static {v6, v0}, Ldev/fotok/bridge/FoTokIconPackAsset;->setImageDrawable(Landroid/widget/ImageView;Landroid/graphics/drawable/Drawable;)V
+.end method
+"#;
+    let (patched, count) = patch_fotok_like_lottie_animation(source).unwrap();
+    assert_eq!(count, 2);
+    assert!(patched.contains(
+        "invoke-static {v2, v0}, Ldev/fotok/bridge/FoTokAccentView;->doubleTapLikeColor("
+    ));
+    assert!(patched.contains(
+        "invoke-static {v6}, Ldev/fotok/bridge/FoTokAccentView;->applyDoubleTapLikeDrawable("
+    ));
     assert_eq!(patch_fotok_like_lottie_animation(&patched).unwrap().1, 0);
 }
 
@@ -494,4 +529,29 @@ fn inbox_badge_uses_tab_identity_and_leaves_other_factories_alone() {
             .1,
         0
     );
+}
+
+#[test]
+fn friends_dot_is_tinted_after_the_stock_drawable_binding() {
+    let source = r#".class public LX/067i;
+.super LX/067h;
+
+.method public LJFF()Landroid/widget/ImageView;
+    .registers 8
+    invoke-virtual {v2, v0, v1}, Lcom/ss/android/ugc/aweme/homepage/ui/inflate/PreDrawableInflate;->LIZ(ILandroid/content/Context;)Landroid/graphics/drawable/Drawable;
+    move-result-object v0
+    invoke-virtual {v3, v0}, Landroid/widget/ImageView;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
+
+    const/16 v0, 0x8
+    return-object v3
+.end method
+"#;
+    let (patched, count) = patch_fotok_badge_colors(source).unwrap();
+    assert_eq!(count, 1);
+    assert!(patched.contains("LX/05wK;->LIZIZ:Ljava/lang/String;"));
+    let draw = patched.find("->setImageDrawable(").unwrap();
+    let tint = patched.find("->applyFriendsDot(").unwrap();
+    let next = patched.find("const/16 v0, 0x8").unwrap();
+    assert!(draw < tint && tint < next);
+    assert_eq!(patch_fotok_badge_colors(&patched).unwrap().1, 0);
 }

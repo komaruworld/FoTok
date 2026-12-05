@@ -1,4 +1,5 @@
 use super::*;
+use crate::smali_patcher::transforms::TransformResult;
 
 const STORY_API_METHOD: &str =
     ".method public reportStoryViewed(Ljava/lang/String;Ljava/lang/String;)LX/074S;";
@@ -14,7 +15,7 @@ const PROFILE_REPORT_CALL_V48: &str = concat!(
     "->reportView(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)LX/03BG;"
 );
 
-pub(super) fn patch_story(content: &str) -> Result<(String, usize)> {
+pub(super) fn patch_story(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".implements Lcom/ss/android/ugc/aweme/story/api/IStoryApi;",
@@ -52,7 +53,7 @@ pub(super) fn patch_story(content: &str) -> Result<(String, usize)> {
     )
 }
 
-pub(super) fn patch_profile(content: &str) -> Result<(String, usize)> {
+pub(super) fn patch_profile(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".super Lcom/ss/android/ugc/aweme/standard/vm/IProfilePlatformVM;",
@@ -70,7 +71,7 @@ pub(super) fn patch_profile(content: &str) -> Result<(String, usize)> {
     let calls = content.matches(PROFILE_GUARD_CALL).count();
     let markers = content.matches(PROFILE_GUARD_MARKER).count();
     if calls == 1 && method.contains(PROFILE_GUARD_CALL) && markers <= 1 {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     if calls != 0 || markers != 0 {
         bail!("{PROFILE_METHOD_V48} contains a partial or misplaced privacy guard");
@@ -91,7 +92,7 @@ pub(super) fn patch_profile(content: &str) -> Result<(String, usize)> {
     );
     let patched_method = method.replacen(anchor, replacement, 1);
     Ok((
-        format!("{}{}{}", &content[..start], patched_method, &content[end..]),
+        format!("{}{}{}", &content[..start], patched_method, &content[end..]).into(),
         1,
     ))
 }

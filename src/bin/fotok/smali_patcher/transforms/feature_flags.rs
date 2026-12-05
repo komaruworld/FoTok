@@ -1,5 +1,7 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
+use aho_corasick::AhoCorasick;
 use regex::{Captures, Regex};
+use std::sync::LazyLock;
 
 const FOTOK_AB_BOOLEAN_KEYS: &[&str] = &[
     "enable_normal_splash_ad",
@@ -167,12 +169,12 @@ const FOTOK_UPLOAD_QUALITY_BOOLEAN_KEYS: &[&str] = &[
 const FOTOK_UPLOAD_QUALITY_INT_KEYS: &[&str] =
     &["enable_4k_import", "studio_2k_4k_remus_video_res_value"];
 
-pub(in crate::smali_patcher) fn patch_fotok_ab_overrides(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_ab_overrides(content: &str) -> TransformResult<'_> {
     if content.contains("Ldev/fotok/bridge/FoTokAbOverrides;") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if !content.contains("const-string") || !contains_fotok_ab_key(content) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let mut patched = content.to_string();
@@ -188,11 +190,15 @@ pub(in crate::smali_patcher) fn patch_fotok_ab_overrides(content: &str) -> Resul
         }
         let (next, count) =
             patch_ab_primitive_getter(&patched, key, "Z", "booleanValue(Ljava/lang/String;Z)Z")?;
-        patched = next;
+        if count > 0 {
+            patched = next.into_owned();
+        }
         total += count;
 
         let (next, count) = patch_ab_map_put(&patched, key, "Ljava/lang/Boolean;")?;
-        patched = next;
+        if count > 0 {
+            patched = next.into_owned();
+        }
         total += count;
     }
 
@@ -206,22 +212,26 @@ pub(in crate::smali_patcher) fn patch_fotok_ab_overrides(content: &str) -> Resul
         }
         let (next, count) =
             patch_ab_primitive_getter(&patched, key, "I", "intValue(Ljava/lang/String;I)I")?;
-        patched = next;
+        if count > 0 {
+            patched = next.into_owned();
+        }
         total += count;
 
         let (next, count) = patch_ab_map_put(&patched, key, "Ljava/lang/Integer;")?;
-        patched = next;
+        if count > 0 {
+            patched = next.into_owned();
+        }
         total += count;
     }
 
-    Ok((patched, total))
+    Ok((patched.into(), total))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_save_local_watermark_flags(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains("watermark") && !content.contains("Watermark") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let mut patched = content.to_string();
@@ -237,17 +247,19 @@ pub(in crate::smali_patcher) fn patch_fotok_save_local_watermark_flags(
             continue;
         }
         let (next, count) = patch_boolean_method_containing_key(&patched, key)?;
-        patched = next;
+        if count > 0 {
+            patched = next.into_owned();
+        }
         total += count;
     }
 
-    Ok((patched, total))
+    Ok((patched.into(), total))
 }
 
-pub(in crate::smali_patcher) fn patch_boolean_method_containing_key(
-    content: &str,
+pub(in crate::smali_patcher) fn patch_boolean_method_containing_key<'a>(
+    content: &'a str,
     key: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let pattern = Regex::new(r#"(?s)\.method [^\n]*\)Z\s*\.registers\s+\d+.*?\.end method"#)?;
     let header_pattern = Regex::new(r#"(?m)^\.method [^\n]*\)Z"#)?;
     let mut replacements = 0usize;
@@ -267,21 +279,26 @@ pub(in crate::smali_patcher) fn patch_boolean_method_containing_key(
         .to_string();
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn contains_fotok_ab_key(content: &str) -> bool {
-    FOTOK_AB_BOOLEAN_KEYS
-        .iter()
-        .chain(FOTOK_CAMERA_BOOLEAN_KEYS.iter())
-        .chain(FOTOK_UPLOAD_QUALITY_BOOLEAN_KEYS.iter())
-        .chain(FOTOK_AB_INT_KEYS.iter())
-        .chain(FOTOK_CAMERA_INT_KEYS.iter())
-        .chain(FOTOK_UPLOAD_QUALITY_INT_KEYS.iter())
-        .any(|key| content.contains(key))
+    static KEYS: LazyLock<AhoCorasick> = LazyLock::new(|| {
+        AhoCorasick::new(
+            FOTOK_AB_BOOLEAN_KEYS
+                .iter()
+                .chain(FOTOK_CAMERA_BOOLEAN_KEYS.iter())
+                .chain(FOTOK_UPLOAD_QUALITY_BOOLEAN_KEYS.iter())
+                .chain(FOTOK_AB_INT_KEYS.iter())
+                .chain(FOTOK_CAMERA_INT_KEYS.iter())
+                .chain(FOTOK_UPLOAD_QUALITY_INT_KEYS.iter()),
+        )
+        .expect("valid experiment keys")
+    });
+    KEYS.is_match(content)
 }
 
 // Getters whose result overwrites the key register need a bridge that already
@@ -322,12 +339,12 @@ fn same_register_bridge_method(key: &str, value_type: &str) -> Option<&'static s
     }
 }
 
-pub(in crate::smali_patcher) fn patch_ab_primitive_getter(
-    content: &str,
+pub(in crate::smali_patcher) fn patch_ab_primitive_getter<'a>(
+    content: &'a str,
     key: &str,
     value_type: &str,
     bridge_method: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let pattern = Regex::new(&format!(
         r#"(?s)(const-string(?:/jumbo)? (?P<key_reg>[vp]\d+), "{}".{{0,900}}?invoke-(?:static|virtual|interface)(?:/range)?\s+\{{(?P<args>[^}}]+)\}},\s+(?P<class>L[^;]+;)->\S+\([^)]*Ljava/lang/String;[^)]*\){}\s*\n\s*move-result (?P<result>[vp]\d+))"#,
         regex::escape(key),
@@ -396,18 +413,18 @@ pub(in crate::smali_patcher) fn patch_ab_primitive_getter(
     }
 
     if count == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     output.push_str(&content[last..]);
-    Ok((output, count))
+    Ok((output.into(), count))
 }
 
-pub(in crate::smali_patcher) fn patch_ab_map_put(
-    content: &str,
+pub(in crate::smali_patcher) fn patch_ab_map_put<'a>(
+    content: &'a str,
     key: &str,
     cast_descriptor: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let pattern = Regex::new(&format!(
         r#"(?s)(?P<before>const-string (?P<key_reg>[vp]\d+), "{}".{{0,700}}?)(?P<invoke>invoke-(?:interface|virtual)\s+\{{(?P<args>[^}}]+)\}},\s+L(?:java/util/Map|java/util/HashMap|java/util/LinkedHashMap);->put\(Ljava/lang/Object;Ljava/lang/Object;\)Ljava/lang/Object;)"#,
         regex::escape(key)
@@ -461,11 +478,11 @@ pub(in crate::smali_patcher) fn patch_ab_map_put(
     }
 
     if count == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     output.push_str(&content[last..]);
-    Ok((output, count))
+    Ok((output.into(), count))
 }
 
 pub(in crate::smali_patcher) fn register_is_reassigned_after_const_string(

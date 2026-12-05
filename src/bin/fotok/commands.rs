@@ -19,6 +19,8 @@ use fotok::RegionProfile;
 
 pub fn run(cli: Cli) -> Result<()> {
     match cli.command {
+        Command::OtaCreate { base, target, out } => fotok::ota_patch::create(&base, &target, &out),
+        Command::OtaApply { base, patch, out } => fotok::ota_patch::apply(&base, &patch, &out),
         Command::DisassembleDex { dex, out } => crate::dex::smali::disassemble(&dex, &out),
         Command::AssembleSmali {
             dir,

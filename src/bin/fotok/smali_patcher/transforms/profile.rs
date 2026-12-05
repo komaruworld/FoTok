@@ -1,15 +1,16 @@
-use anyhow::{Context, Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::{Context, bail};
 use regex::Regex;
 
 pub(in crate::smali_patcher) fn patch_fotok_profile_navigation(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.starts_with(".class public final LX/0OSs;\n") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     const BRIDGE: &str = "Ldev/fotok/bridge/FoTokProfileNavigation;->restoreEditor";
     if content.contains(BRIDGE) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let method_pattern = Regex::new(concat!(
         r"(?ms)^\.method public constructor <init>\(",
@@ -43,5 +44,5 @@ pub(in crate::smali_patcher) fn patch_fotok_profile_navigation(
         .replace(SUPER_CALL, &format!("{SUPER_CALL}{insertion}"));
     let mut patched = content.to_string();
     patched.replace_range(method.range(), &replacement);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }

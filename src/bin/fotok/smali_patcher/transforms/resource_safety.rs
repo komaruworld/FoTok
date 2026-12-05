@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::Regex;
 
 // getStringOrFallback remains an external entry point for previously patched DEX files.
@@ -6,13 +6,13 @@ use regex::Regex;
 
 pub(in crate::smali_patcher) fn patch_fotok_missing_inner_push_string(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let owner = content
         .lines()
         .find(|line| line.starts_with(".class "))
         .and_then(|line| line.split_whitespace().last());
     if !matches!(owner, Some("LX/0FDU;" | "LX/0ICi;")) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
 
     // Both the message and LIVE notification paths read this optional label.
@@ -36,5 +36,5 @@ pub(in crate::smali_patcher) fn patch_fotok_missing_inner_push_string(
             &captures["prefix"], &captures["indent"], &captures["context"], &captures["id"]
         )
     });
-    Ok((patched.into_owned(), replacements))
+    Ok((patched, replacements))
 }

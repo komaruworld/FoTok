@@ -408,6 +408,40 @@
     return p0
 .end method
 
+.method public static elementColor(Landroid/content/Context;)I
+    .locals 2
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :manual
+    if-eqz p0, :manual
+
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokDynamicColors;->pageColor(Landroid/content/Context;)I
+    move-result v0
+    if-eqz v0, :system_mode
+    invoke-static {v0}, Landroid/graphics/Color;->green(I)I
+    move-result v0
+    const/16 v1, 0x80
+    if-lt v0, v1, :dark
+    const/4 v0, 0x0
+    goto :accent
+    :dark
+    const/4 v0, 0x1
+    goto :accent
+    :system_mode
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokUi;->isDarkMode(Landroid/content/Context;)Z
+    move-result v0
+    :accent
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    invoke-static {v1, v0}, Ldev/fotok/bridge/FoTokPaletteStyles;->indicatorColor(Landroid/content/res/Resources;Z)I
+    move-result v0
+    return v0
+
+    :manual
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->color(Landroid/content/Context;)I
+    move-result v0
+    return v0
+.end method
+
 .method public static resolveLikes(Landroid/content/Context;)I
     .locals 3
 
@@ -420,7 +454,7 @@
     move-result v0
     if-eqz v0, :none
 
-    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->color(Landroid/content/Context;)I
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
 
     move-result p0
 

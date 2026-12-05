@@ -2293,7 +2293,10 @@ fn patch_dir_writes_fotok_color_controls() {
         .expect("read accent view smali");
     for method in [
         "applyLikeDrawablePairAfterStock",
-        "applyCurrentLikeLottie",
+        "beginLikeFrame",
+        "endLikeFrame",
+        "doubleTapLikeColor",
+        "applyDoubleTapLikeDrawable",
         "applyInboxBadge",
         "applyFollowBadge",
         "applyMainCommentLikeChild",
@@ -2304,6 +2307,8 @@ fn patch_dir_writes_fotok_color_controls() {
         assert!(accent_view.contains(method));
     }
     assert!(accent_view.contains("setBackgroundTintList"));
+    assert!(accent_view.contains("Canvas;->saveLayer("));
+    assert!(accent_view.contains("Canvas;->restoreToCount("));
     assert!(!accent_view.contains("isSelected()"));
 
     fs::remove_dir_all(&dir).expect("remove temp smali dir");

@@ -7,7 +7,7 @@ mod views;
 const TYPING_COROUTINE_LABEL: &str = ":fotok_privacy_typing_coroutine_continue";
 const TYPING_COROUTINE_MARKER: &str = "# FOTOK_PRIVACY_HIDE_QUEUED_TYPING";
 
-pub(super) fn patch(content: &str) -> Option<Result<(String, usize)>> {
+pub(super) fn patch(content: &str) -> Option<TransformResult<'_>> {
     let target = content.lines().find(|line| line.starts_with(".class "))?;
     let current = crate::class_profile::tiktok_version() == "48.0.4";
     match target.strip_prefix(".class public final ")? {
@@ -56,7 +56,7 @@ pub(super) fn patch(content: &str) -> Option<Result<(String, usize)>> {
     }
 }
 
-fn patch_typing(content: &str) -> Result<(String, usize)> {
+fn patch_typing(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".implements Lcom/ss/android/ugc/aweme/im/chatroom/api/typingindicator/ITypingStatusSenderTimer;",
@@ -90,7 +90,7 @@ fn patch_typing(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_typing_coroutine(content: &str) -> Result<(String, usize)> {
+fn patch_typing_coroutine(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         "TypingStatusSenderTimer$sendTypingEvent$1",
@@ -122,11 +122,11 @@ fn patch_typing_coroutine(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_guard(
-    content: &str,
+fn patch_guard<'a>(
+    content: &'a str,
     spec: GuardSpec,
     anchors: &[(&str, &str)],
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let bounds = exact_method_bounds(content, spec.method_header)?;
     let method = &content[bounds.0..bounds.1];
     for (anchor, name) in anchors {
@@ -135,9 +135,9 @@ fn patch_guard(
     patch_method_entry(content, bounds, spec)
 }
 
-fn patch_reporter(content: &str) -> Result<(String, usize)> {
+fn patch_reporter(content: &str) -> TransformResult<'_> {
     require_anchor(content, ".implements LX/0H2s;", "48.0.4 activity reporter")?;
-    let (patched, first) = patch_guard(
+    let initial = patch_guard(
         content,
         GuardSpec {
             bridge_call: ACTIVITY_GUARD_CALL,
@@ -170,36 +170,37 @@ fn patch_reporter(content: &str) -> Result<(String, usize)> {
             ("LX/0IBC;-><init>(Ljava/util/List;)V", "activity result"),
         ],
     )?;
-    let (patched, second) = patch_guard(
-        &patched,
-        GuardSpec {
-            bridge_call: ACTIVITY_GUARD_CALL,
-            label: ACTIVITY_NETWORK_GUARD_LABEL,
-            marker: ACTIVITY_NETWORK_GUARD_MARKER,
-            method_header: ".method public final LIZIZ(Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;LX/03CZ;)Ljava/lang/Object;",
-            expected_total_calls: 2,
-            parameter_slots: 5,
-            required_locals: 1,
-            instructions: concat!(
-                "    # FOTOK_PRIVACY_HIDE_ACTIVITY_NETWORK\n",
-                "    invoke-static {}, Ldev/fotok/bridge/FoTokPrivacy;->hideActivityStatus()Z\n\n",
-                "    move-result v0\n\n",
-                "    if-eqz v0, :fotok_privacy_activity_network_continue\n\n",
-                "    new-instance v0, Ljava/util/ArrayList;\n\n",
-                "    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V\n\n",
-                "    return-object v0\n\n",
-                "    :fotok_privacy_activity_network_continue\n\n",
-            ),
-        },
-        &[(
-            "LX/0H21;->LIZ(Ljava/lang/String;Ljava/lang/Integer;LX/03CZ;)Ljava/lang/Object;",
-            "activity network call",
-        )],
-    )?;
-    Ok((patched, first + second))
+    crate::smali_patcher::transforms::chain_patch(initial, |text| {
+        patch_guard(
+            text,
+            GuardSpec {
+                bridge_call: ACTIVITY_GUARD_CALL,
+                label: ACTIVITY_NETWORK_GUARD_LABEL,
+                marker: ACTIVITY_NETWORK_GUARD_MARKER,
+                method_header: ".method public final LIZIZ(Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;LX/03CZ;)Ljava/lang/Object;",
+                expected_total_calls: 2,
+                parameter_slots: 5,
+                required_locals: 1,
+                instructions: concat!(
+                    "    # FOTOK_PRIVACY_HIDE_ACTIVITY_NETWORK\n",
+                    "    invoke-static {}, Ldev/fotok/bridge/FoTokPrivacy;->hideActivityStatus()Z\n\n",
+                    "    move-result v0\n\n",
+                    "    if-eqz v0, :fotok_privacy_activity_network_continue\n\n",
+                    "    new-instance v0, Ljava/util/ArrayList;\n\n",
+                    "    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V\n\n",
+                    "    return-object v0\n\n",
+                    "    :fotok_privacy_activity_network_continue\n\n",
+                ),
+            },
+            &[(
+                "LX/0H21;->LIZ(Ljava/lang/String;Ljava/lang/Integer;LX/03CZ;)Ljava/lang/Object;",
+                "activity network call",
+            )],
+        )
+    })
 }
 
-fn patch_fetcher(content: &str) -> Result<(String, usize)> {
+fn patch_fetcher(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".field public final LIZ:LX/0H21;",
@@ -237,7 +238,7 @@ fn patch_fetcher(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_service(content: &str) -> Result<(String, usize)> {
+fn patch_service(content: &str) -> TransformResult<'_> {
     patch_guard(
         content,
         GuardSpec {
@@ -265,7 +266,7 @@ fn patch_service(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_single_read(content: &str) -> Result<(String, usize)> {
+fn patch_single_read(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         ".field public final LIZ:LX/0C11;",
@@ -310,7 +311,7 @@ fn patch_single_read(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_batch_read(content: &str) -> Result<(String, usize)> {
+fn patch_batch_read(content: &str) -> TransformResult<'_> {
     require_anchor(
         content,
         "LX/0F0Q;->BATCH_MARK_CONVERSATION_READ:LX/0F0Q;",
@@ -349,7 +350,7 @@ fn patch_batch_read(content: &str) -> Result<(String, usize)> {
     )
 }
 
-fn patch_legacy_read(content: &str) -> Result<(String, usize)> {
+fn patch_legacy_read(content: &str) -> TransformResult<'_> {
     require_anchor(content, ".super LX/0G9R;", "48.0.4 legacy read handler")?;
     require_anchor(
         content,

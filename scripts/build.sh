@@ -48,6 +48,7 @@ FOTOK_PATCH_MANIFEST="${FOTOK_PATCH_MANIFEST:-1}"
 VERIFY_BUILD_OUTPUT="${VERIFY_BUILD_OUTPUT:-1}"
 SO_NAME="${SO_NAME:-fotok}"
 SO_FILE_OVERRIDE="${SO_FILE_OVERRIDE:-}"
+SO_FILE_ARM32="${SO_FILE_ARM32:-}"
 ABI="${ABI:-arm64-v8a}"
 ARM64_ONLY="${ARM64_ONLY:-0}"
 if [[ "$ARM64_ONLY" != "1" ]]; then
@@ -298,6 +299,7 @@ Options:
 
 Environment:
   SO_FILE_OVERRIDE     Full path to built lib${SO_NAME}.so (alternative to building)
+  SO_FILE_ARM32        Also package armeabi-v7a in a full standalone arm64 APK
   ABI                  Target ABI (default: arm64-v8a)
   ARM64_ONLY           Remove non-arm64 native libraries when 1 (default: 0)
   OUTPUT_DIR           Finished APK/XAPK directory (default: dist)
@@ -319,6 +321,8 @@ Environment:
   SMALI_JAVA_OPTS      JVM heap for an optional external assembler (default: -Xmx1g)
   BRIDGE_SMALI_JOBS    Worker threads for standalone bridge dex assembly (default: 1)
   BRIDGE_SMALI_JAVA_OPTS JVM memory for standalone bridge dex assembly (default: -Xmx512m)
+  FOTOK_OTA_PUBLIC_KEY DER update verification key encoded as base64
+  FOTOK_OTA_BUILD_ORDER Nonnegative update ordering value (default: 0)
   SIGN_V1_ENABLED      Enable legacy V1/JAR signing when 1 (default: 0)
   KEEP_ORIGINAL_V1_SIGNATURE Preserve input APK V1 metadata when 1 (default: 0; Android 7+)
   SIGN_VERIFY_MIN_SDK  Minimum SDK used by apksigner verify (default: 24 when V1 is off, SIGN_MIN_SDK when V1 is on)
@@ -608,6 +612,19 @@ build_so() {
   log "Built: $SO_FILE"
 }
 
+validate_secondary_library() {
+  [[ -z "$SO_FILE_ARM32" ]] && return 0
+  if [[ -z "$INPUT_APK" || -n "$APKTOOL_PROJECT_DIR" || "$ABI" != arm64-v8a ||
+        "$ARM64_ONLY" == 1 || "$FAST_APP_PATCH" == 1 ]]; then
+    echo "SO_FILE_ARM32 requires a full --input-apk build with arm64-v8a" >&2
+    return 1
+  fi
+  if [[ ! -f "$SO_FILE_ARM32" ]]; then
+    echo "SO_FILE_ARM32 not found: $SO_FILE_ARM32" >&2
+    return 1
+  fi
+}
+
 hash_file() {
   local path="$1"
   sha256sum "$path" | awk '{print $1}'
@@ -714,6 +731,15 @@ cache_key_for_apk() {
     printf 'build=%s\n' "$BUILD_FINGERPRINT"
     if [[ "$action" == "code-full" || "$action" == "code-fast" || "$action" == "lib-only" ]]; then
       printf 'patch=%s\n' "$PATCH_FINGERPRINT"
+    fi
+    if [[ "$action" == "code-full" || "$action" == "code-fast" ]]; then
+      printf 'ota-public-key=%s\n' "${FOTOK_OTA_PUBLIC_KEY:-}"
+      printf 'ota-build-order=%s\n' "${FOTOK_OTA_BUILD_ORDER:-0}"
+      sha256sum "$SCRIPT_DIR/build-ota-dex.sh"
+      sha256sum "$SO_SOURCE_DIR/android/java/dev/fotok/bridge/FoTokLanguage.java"
+      find "$SO_SOURCE_DIR/android/java/dev/fotok/bridge" -maxdepth 1 -type f \
+        \( -name 'FoTokUpdates*.java' -o -name 'FoTokOta*.java' \) \
+        -print0 | sort -z | xargs -0 -r sha256sum
     fi
     printf 'signing=%s\n' "$SIGNING_FINGERPRINT"
   } | sha256sum | awk '{print $1}'
@@ -1161,6 +1187,15 @@ next_classes_dex_entry() {
   done
 
   printf 'classes%d.dex\n' "$((max_index + 1))"
+}
+
+build_ota_dex() {
+  local output="$1" ota_cache_dir=""
+  if [[ "$DEV_CACHE" -eq 1 ]]; then
+    ota_cache_dir="$BUILD_CACHE_DIR/ota-dex"
+  fi
+  log "Building FoTok OTA dex as ${output##*/}"
+  bash "$SCRIPT_DIR/build-ota-dex.sh" "$output" "$ota_cache_dir"
 }
 
 dex_entry_index() {
@@ -1835,13 +1870,29 @@ patch_apk() {
   rm -rf "$smali_dir"
 
   replace_args+=(--stored-entry "lib/$ABI/lib${SO_NAME}.so=$SO_FILE")
+  if [[ -n "$SO_FILE_ARM32" ]]; then
+    replace_args+=(--stored-entry "lib/armeabi-v7a/lib${SO_NAME}.so=$SO_FILE_ARM32")
+    mkdir -p "$dex_dir/armeabi-v7a"
+    ABI=armeabi-v7a patch_dynamic_features "$in_apk" "$dex_dir/armeabi-v7a" replace_args
+  fi
   patch_dynamic_features "$in_apk" "$dex_dir" replace_args
   if [[ "$require_app_class" -eq 1 ]]; then
     bridge_dex_entry="$(next_classes_dex_entry "${dex_entries[@]}")"
     log "Building FoTok bridge dex as $bridge_dex_entry"
     build_bridge_dex_cached "$bridge_dex" || { echo "Error: Bridge dex build failed" >&2; return 1; }
     log "Adding FoTok bridge dex as $bridge_dex_entry"
+    local wallpaper_version
+    wallpaper_version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tiktok_version"])' "${FOTOK_CLASS_PROFILE:-$DEFAULT_CLASS_PROFILE}")"
+    python3 "$SCRIPT_DIR/wallpaper-table.py" "$in_apk" "$wallpaper_version" "$dex_dir/fotok-wallpaper.arsc"
+    replace_args+=(--entry "assets/fotok-wallpaper.arsc=$dex_dir/fotok-wallpaper.arsc")
+    local screen_time_layout
+    screen_time_layout="$(python3 "$SCRIPT_DIR/screen-time-title.py" "$in_apk" "$wallpaper_version" "$dex_dir/screen-time-title.xml")" || return 1
+    replace_args+=(--entry "$screen_time_layout=$dex_dir/screen-time-title.xml")
     replace_args+=(--entry "${bridge_dex_entry}=${bridge_dex}")
+    local ota_dex_entry
+    ota_dex_entry="$(next_classes_dex_entry "${dex_entries[@]}" "$bridge_dex_entry")"
+    build_ota_dex "$dex_dir/$ota_dex_entry" || return 1
+    replace_args+=(--entry "$ota_dex_entry=$dex_dir/$ota_dex_entry")
   fi
   "$FOTOK_PATCHER_BIN" "${replace_args[@]}"
   if [[ "$require_app_class" -eq 1 && "$FOTOK_PATCH_MANIFEST" -eq 1 ]]; then
@@ -1967,6 +2018,10 @@ patch_apk_fast_app() {
   mkdir -p "$unpack_dir/lib/$ABI"
   cp "$SO_FILE" "$unpack_dir/lib/$ABI/lib${SO_NAME}.so"
   patch_dynamic_features "$in_apk" "$unpack_dir/lib/$ABI"
+
+  local ota_dex_entry
+  ota_dex_entry="$(next_classes_dex_entry "${candidate_dexes[@]##*/}")"
+  build_ota_dex "$unpack_dir/$ota_dex_entry" || return 1
 
   local unsigned_apk
   unsigned_apk="$(mktemp -p "$TMP_ROOT" patched-fast-unsigned-XXXXXX.apk)"
@@ -2349,6 +2404,7 @@ main() {
   mkdir -p "$WORKDIR" "$OUTPUT_DIR" "$TMP_ROOT"
   log "Build limits: XAPK_JOBS=$XAPK_JOBS DEX_JOBS=$DEX_JOBS SMALI_JOBS=$SMALI_JOBS SMALI_JAVA_OPTS=$SMALI_JAVA_OPTS BRIDGE_SMALI_JOBS=$BRIDGE_SMALI_JOBS BRIDGE_SMALI_JAVA_OPTS=$BRIDGE_SMALI_JAVA_OPTS low_priority=$BUILD_LOW_PRIORITY fotok_obfuscation=$FOTOK_OBFUSCATE_FUNCTIONS keep_original_v1=$KEEP_ORIGINAL_V1_SIGNATURE"
 
+  validate_secondary_library
   if [[ -n "$APKTOOL_PROJECT_DIR" ]]; then
     publish_package
     return 0

@@ -546,7 +546,7 @@ fn patch_fotok_comment_sticker_download_distinguishes_new_sheet_from_reassigned_
     let reassigned = ".class public final LX/1DNw;\n.super Ljava/lang/Object;\n";
     assert_eq!(
         patch_fotok_comment_sticker_download(reassigned).unwrap(),
-        (reassigned.to_string(), 0)
+        (reassigned.into(), 0)
     );
 
     let smali = r#".class public final LX/17Ot;
@@ -572,7 +572,7 @@ fn patch_fotok_comment_sticker_download_distinguishes_new_sheet_from_reassigned_
     )));
     assert_eq!(
         patch_fotok_comment_sticker_download(&patched).unwrap(),
-        (patched, 0)
+        (patched.as_ref().into(), 0)
     );
 }
 

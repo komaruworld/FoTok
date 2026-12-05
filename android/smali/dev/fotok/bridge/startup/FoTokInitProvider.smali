@@ -180,6 +180,8 @@
 
     invoke-static {v0}, Ldev/fotok/bridge/FoTokLanguage;->init(Landroid/content/Context;)V
 
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokDynamicColors;->init(Landroid/content/Context;)V
+
     invoke-static {v0}, Ldev/fotok/bridge/FoTokPlayback;->init(Landroid/content/Context;)V
 
     invoke-static {v0}, Ldev/fotok/bridge/FoTokExternalBrowser;->init(Landroid/content/Context;)V
@@ -207,6 +209,9 @@
     invoke-static {v0}, Ldev/fotok/bridge/FoTokStickerModerationBypass;->init(Landroid/content/Context;)V
 
     invoke-static {v0}, Ldev/fotok/bridge/FoTokTikTokYouFilter;->init(Landroid/content/Context;)V
+
+    # This provider is created once in the application's default process.
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokUpdates;->start(Landroid/content/Context;)V
     :try_init_end
     .catchall {:try_init_start .. :try_init_end} :init_error
 

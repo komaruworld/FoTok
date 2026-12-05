@@ -325,6 +325,22 @@
 
     invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
 
+    new-instance v10, Ldev/fotok/bridge/FoTokUpdatesClick;
+
+    invoke-direct {v10}, Ldev/fotok/bridge/FoTokUpdatesClick;-><init>()V
+
+    const-string v2, "Проверить обновления"
+
+    const/4 v3, 0x0
+
+    invoke-static {p0, v2, v3, v10, v0}, Ldev/fotok/bridge/FoTokUi;->actionRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Landroid/view/View$OnClickListener;Z)Landroid/view/View;
+
+    move-result-object v10
+
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
+
     new-instance v10, Ldev/fotok/bridge/FoTokOpenLogsClick;
 
     invoke-direct {v10, p0}, Ldev/fotok/bridge/FoTokOpenLogsClick;-><init>(Landroid/content/Context;)V
@@ -652,6 +668,27 @@
 
     invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
 
+    sget v1, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 v2, 0x1f
+    if-lt v1, v2, :show_manual_colors
+
+    move-object v1, p0
+    const-string v2, "Material You"
+    const-string v3, "Подбирать цвета TikTok под обои телефона"
+    const-string v4, "fotok.appearance.wallpaper_colors"
+    const/4 v5, 0x0
+    move v6, v0
+    invoke-static/range {v1 .. v6}, Ldev/fotok/bridge/FoTokUi;->toggleRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Landroid/view/View;
+    move-result-object v10
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
+
+    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokPaletteStyleClick;->createRow(Landroid/app/Activity;Z)Landroid/view/View;
+    move-result-object v10
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
+
+    :show_manual_colors
     new-instance v4, Ldev/fotok/bridge/FoTokColorMenuClick;
 
     invoke-direct {v4, p0}, Ldev/fotok/bridge/FoTokColorMenuClick;-><init>(Landroid/content/Context;)V
@@ -1155,6 +1192,22 @@
     const-string v3, "При вводе текста в комментариях и личных сообщениях"
 
     const-string v4, "fotok.composer.hide_sticker_suggestions"
+
+    const/4 v5, 0x0
+
+    invoke-static/range {v1 .. v6}, Ldev/fotok/bridge/FoTokUi;->toggleRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Landroid/view/View;
+
+    move-result-object v10
+
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
+
+    const-string v2, "Время в сообщениях"
+
+    const-string v3, "Показывать время отправки после текста, как в Telegram"
+
+    const-string v4, "fotok.messages.inline_time"
 
     const/4 v5, 0x0
 

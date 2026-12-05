@@ -1,3 +1,4 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Result, bail};
 use regex::{Captures, Regex};
 
@@ -21,9 +22,9 @@ pub(in crate::smali_patcher) const MEDIA_SHARE_MODEL_RESTORE_CALL: &str = concat
 
 pub(in crate::smali_patcher) fn patch_fotok_watermark_ability(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains("WaterMarkAbilityProtocol") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let mut patched = content.to_string();
@@ -83,22 +84,22 @@ pub(in crate::smali_patcher) fn patch_fotok_watermark_ability(
     }
 
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_aweme_download_source_selector(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains("tag_no_water") || !content.contains("getDownloadNoWatermarkAddr") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let class_pattern = Regex::new(r#"(?m)^\.class [^\n]* (?P<class>LX/[^;]+;)"#)?;
     let Some(class_captures) = class_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let class_descriptor = class_captures
         .name("class")
@@ -110,7 +111,7 @@ pub(in crate::smali_patcher) fn patch_fotok_aweme_download_source_selector(
     )?;
     let replacements = method_pattern.find_iter(content).count();
     if replacements == 0 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let replacement = format!(
@@ -120,19 +121,19 @@ pub(in crate::smali_patcher) fn patch_fotok_aweme_download_source_selector(
         .replace_all(content, replacement.as_str())
         .to_string();
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_media_download_actions(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(&format!(
         ".class public final {MEDIA_ACTION_ICON_WHITELIST_CLASS}"
     )) {
         if !content.contains(".field public static final LIZ:[Ljava/lang/String;")
             || !content.contains("\"live_watch_later\"")
         {
-            return Ok((content.to_string(), 0));
+            return Ok((content.into(), 0));
         }
         return patch_media_action_icon_whitelist(content);
     }
@@ -156,13 +157,13 @@ pub(in crate::smali_patcher) fn patch_fotok_media_download_actions(
     {
         return patch_media_long_press_builder(content);
     }
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-fn patch_media_share_model(content: &str) -> Result<(String, usize)> {
+fn patch_media_share_model(content: &str) -> TransformResult<'_> {
     let restore_call_count = content.matches(MEDIA_SHARE_MODEL_RESTORE_CALL).count();
     if restore_call_count == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if restore_call_count > 1 {
         bail!("media share model contains {restore_call_count} restore hooks");
@@ -184,10 +185,10 @@ fn patch_media_share_model(content: &str) -> Result<(String, usize)> {
             )
         })
         .into_owned();
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
-fn patch_media_action_icon_whitelist(content: &str) -> Result<(String, usize)> {
+fn patch_media_action_icon_whitelist(content: &str) -> TransformResult<'_> {
     let keys = [
         "fotok_download_video",
         "fotok_download_audio",
@@ -195,7 +196,7 @@ fn patch_media_action_icon_whitelist(content: &str) -> Result<(String, usize)> {
     ];
     let count = keys.iter().filter(|key| content.contains(**key)).count();
     if content.contains(MEDIA_ACTION_ICON_WHITELIST_MARKER) && count == keys.len() {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     if count > 0 || content.contains(MEDIA_ACTION_ICON_WHITELIST_MARKER) {
         bail!("media icon whitelist contains a partial hook");
@@ -234,10 +235,10 @@ fn patch_media_action_icon_whitelist(content: &str) -> Result<(String, usize)> {
     let patched=content.replacen(matched.as_str(),&insertion,1)
         .replacen(count.get(0).unwrap().as_str(),&format!(".registers {}",old.max(extra)),1)
         .replacen(".field public static final LIZ:[Ljava/lang/String;", ".field public static fotokMediaIconWhitelist:Z\n\n.field public static final LIZ:[Ljava/lang/String;",1);
-    Ok((patched, 3))
+    Ok((patched.into(), 3))
 }
 
-fn patch_media_action_class(content: &str) -> Result<(String, usize)> {
+fn patch_media_action_class(content: &str) -> TransformResult<'_> {
     let hook_signals = [
         ".field public fotokMode:I",
         "FoTokMediaDownloader;->showVideo",
@@ -252,7 +253,7 @@ fn patch_media_action_class(content: &str) -> Result<(String, usize)> {
         .filter(|signal| content.contains(**signal))
         .count();
     if present_signals == hook_signals.len() {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if present_signals != 0 || content.contains(MEDIA_ACTION_MARKER) {
         bail!("media action contains a partial FoTok hook");
@@ -512,10 +513,10 @@ fn patch_media_action_class(content: &str) -> Result<(String, usize)> {
 .end method"#,
     )?;
 
-    Ok((patched, 6))
+    Ok((patched.into(), 6))
 }
 
-fn patch_media_share_builder(content: &str) -> Result<(String, usize)> {
+fn patch_media_share_builder(content: &str) -> TransformResult<'_> {
     let wrapper_call =
         format!("invoke-direct {{p0}}, {MEDIA_SHARE_BUILDER_CLASS}->{MEDIA_SHARE_STOCK_METHOD}()V");
     let wrapper_method = format!(".method private final {MEDIA_SHARE_STOCK_METHOD}()V");
@@ -523,7 +524,7 @@ fn patch_media_share_builder(content: &str) -> Result<(String, usize)> {
         && content.contains(&wrapper_method)
         && content.matches("new-instance v2, LX/0IIu;").count() >= 3
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let download_method_pattern =
@@ -742,16 +743,16 @@ fn patch_media_share_builder(content: &str) -> Result<(String, usize)> {
     result.push_str(&patched[..stock_method_match.start()]);
     result.push_str(&replacement);
     result.push_str(&patched[stock_method_match.end()..]);
-    Ok((result, removed_calls + 2))
+    Ok((result.into(), removed_calls + 2))
 }
 
-fn patch_media_long_press_builder(content: &str) -> Result<(String, usize)> {
+fn patch_media_long_press_builder(content: &str) -> TransformResult<'_> {
     if content.contains(".method public final LIZJ(LX/17Bg;)Ljava/util/List;\n    .registers 31") {
         return patch_media_long_press_48(content);
     }
     let menu_call_count = content.matches(MEDIA_LONG_PRESS_MENU_CALL).count();
     if menu_call_count == 1 {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if menu_call_count > 1 {
         bail!("media long-press builder contains {menu_call_count} menu hooks");
@@ -809,7 +810,7 @@ fn patch_media_long_press_builder(content: &str) -> Result<(String, usize)> {
         );
         patched = patched.replacen(&original, &replacement, 1);
     }
-    Ok((patched, 2))
+    Ok((patched.into(), 2))
 }
 
 fn find_stock_media_action_label(content: &str) -> Result<&str> {
@@ -962,9 +963,9 @@ fn inject_method_entry(content: &str, signature: &str, injection: &str) -> Resul
     Ok(patched)
 }
 
-fn patch_media_long_press_48(content: &str) -> Result<(String, usize)> {
+fn patch_media_long_press_48(content: &str) -> TransformResult<'_> {
     if content.contains(MEDIA_LONG_PRESS_MENU_CALL) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let anchor = "    new-instance v2, Ljava/util/ArrayList;\n\n    invoke-direct {v2}, Ljava/util/ArrayList;-><init>()V\n\n    iget-object v1, v0, LX/17TG;->LLJJIJI:Ljava/lang/String;";
     if content.matches(anchor).count() != 1 {
@@ -981,7 +982,8 @@ fn patch_media_long_press_48(content: &str) -> Result<(String, usize)> {
     Ok((
         content
             .replacen(anchor, &insertion, 1)
-            .replacen(stock, replacement, 1),
+            .replacen(stock, replacement, 1)
+            .into(),
         2,
     ))
 }

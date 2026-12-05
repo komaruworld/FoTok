@@ -19,7 +19,10 @@ fn camera_type_hook_preserves_stock_return_and_is_idempotent() {
         )
     );
     assert!(patched.contains("move-result-object v0\n\n    return-object v0"));
-    assert_eq!(patch_fotok_camera_type(&patched).unwrap(), (patched, 0));
+    assert_eq!(
+        patch_fotok_camera_type(&patched).unwrap(),
+        (patched.as_ref().into(), 0)
+    );
 }
 
 #[test]

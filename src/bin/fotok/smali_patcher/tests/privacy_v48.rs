@@ -79,7 +79,7 @@ fn privacy_v48_guards_assemble_and_preserve_local_operations() {
         );
         let target = sources.join(path);
         fs::create_dir_all(target.parent().unwrap()).unwrap();
-        fs::write(target, patched).unwrap();
+        fs::write(target, patched.as_bytes()).unwrap();
     }
     let dex = work.path().join("privacy.dex");
     smali::assemble(&sources, &dex).unwrap();
@@ -100,13 +100,15 @@ fn privacy_v48_guards_assemble_and_preserve_local_operations() {
 
 #[test]
 fn privacy_v48_fetch_disables_only_own_report_and_reporter_returns_valid_results() {
-    let (fetch, _) = patch_fotok_privacy_guards(&fixture("activity_status_fetcher")).unwrap();
+    let source = fixture("activity_status_fetcher");
+    let (fetch, _) = patch_fotok_privacy_guards(&source).unwrap();
     assert!(fetch.contains("move/from16 p4, v0"));
     assert!(!fetch.contains("move/from16 p3, v0"));
     let guard = fetch.find("FoTokPrivacy;->hideActivityStatus()Z").unwrap();
     let network = fetch.find("LX/0H21;->LIZIZ(").unwrap();
     assert!(guard < network);
-    let (reporter, _) = patch_fotok_privacy_guards(&fixture("activity_status_reporter")).unwrap();
+    let source = fixture("activity_status_reporter");
+    let (reporter, _) = patch_fotok_privacy_guards(&source).unwrap();
     assert!(
         reporter
             .find("FoTokPrivacy;->hideActivityStatus()Z")
@@ -115,7 +117,8 @@ fn privacy_v48_fetch_disables_only_own_report_and_reporter_returns_valid_results
     );
     assert!(reporter.contains("invoke-direct {v0}, LX/0IBC;-><init>()V"));
     assert!(reporter.contains("invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V"));
-    let (single, _) = patch_fotok_privacy_guards(&fixture("read_receipt_single")).unwrap();
+    let source = fixture("read_receipt_single");
+    let (single, _) = patch_fotok_privacy_guards(&source).unwrap();
     assert!(single.contains("const/4 v1, 0x1"));
     assert!(single.contains("invoke-direct {v0, v1, v2, v3, v4}, LX/0YbD;-><init>(ZLjava/lang/String;ILjava/lang/Exception;)V"));
 }
@@ -166,7 +169,8 @@ fn privacy_v48_typing_stops_before_scheduling_and_before_queued_work() {
             "return-object v0",
         ),
     ] {
-        let (patched, _) = patch_fotok_privacy_guards(&fixture(name)).unwrap();
+        let source = fixture(name);
+        let (patched, _) = patch_fotok_privacy_guards(&source).unwrap();
         let guard = patched.find("FoTokPrivacy;->hideTyping()Z").unwrap();
         let work = patched.find(anchor).unwrap();
         assert!(guard < work);
@@ -176,7 +180,8 @@ fn privacy_v48_typing_stops_before_scheduling_and_before_queued_work() {
 
 #[test]
 fn privacy_v48_story_returns_success_after_annotations_before_network() {
-    let (patched, _) = patch_fotok_privacy_guards(&fixture("story_view_api")).unwrap();
+    let source = fixture("story_view_api");
+    let (patched, _) = patch_fotok_privacy_guards(&source).unwrap();
     let method = patched
         .split(".method public reportStoryViewed(")
         .nth(1)

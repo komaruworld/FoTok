@@ -1,11 +1,11 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::{Captures, Regex};
 
 use super::comments::declares_smali_class;
 
 pub(in crate::smali_patcher) fn patch_support_list_at_state_convergence(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let method_pattern = Regex::new(
         r#"(?ms)^\.method[^\n]*\bdefaultState\(\)L[^;\n]+;[ \t]*\n.*?^\.end method[ \t]*$"#,
     )?;
@@ -84,23 +84,21 @@ pub(in crate::smali_patcher) fn patch_support_list_at_state_convergence(
             patched.push_str(&content[..method_match.start()]);
             patched.push_str(&patched_method);
             patched.push_str(&content[method_match.end()..]);
-            return Ok((patched, 1));
+            return Ok((patched.into(), 1));
         }
     }
 
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-pub(in crate::smali_patcher) fn patch_open_debug_state_title(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_open_debug_state_title(content: &str) -> TransformResult<'_> {
     if !content.contains("OpenDebugCellState(eventSink=")
         || !content.contains(r#"", titleValue=""#)
         || !content.contains(r#"", action=""#)
         || !content.contains("Lkotlin/jvm/functions/Function2<")
         || !content.contains("Landroid/content/Context;")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let class_pattern = Regex::new(r#"(?m)^\.class[^\n]*[ \t](?P<class>L[^;\s]+;)[ \t]*$"#)?;
@@ -108,10 +106,10 @@ pub(in crate::smali_patcher) fn patch_open_debug_state_title(
         r#"(?s)const-string\s+[vp]\d+,\s*", titleValue=".*?iget-object\s+[vp]\d+,\s*p0,\s*(?P<owner>L[^;\s]+;)->(?P<field>[^\s:]+):Ljava/lang/String;"#,
     )?;
     let Some(class_captures) = class_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let Some(field_captures) = title_field_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let class_type = class_captures
         .name("class")
@@ -122,7 +120,7 @@ pub(in crate::smali_patcher) fn patch_open_debug_state_title(
         .expect("title field owner capture")
         .as_str();
     if class_type != field_owner {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let field_name = field_captures
@@ -145,7 +143,7 @@ pub(in crate::smali_patcher) fn patch_open_debug_state_title(
         regex::escape(field_name)
     ))?;
     let Some(captures) = getter_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let value_register = captures
         .name("value")
@@ -156,7 +154,7 @@ pub(in crate::smali_patcher) fn patch_open_debug_state_title(
         .expect("returned title capture")
         .as_str();
     if value_register != returned_register {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let full_match = captures.get(0).expect("title getter capture");
@@ -193,16 +191,16 @@ pub(in crate::smali_patcher) fn patch_open_debug_state_title(
     patched.push_str(&content[..full_match.start()]);
     patched.push_str(&replacement);
     patched.push_str(&content[full_match.end()..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_open_debug_compose_title(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains("OpenDebugCellVM")
         || !content.contains("Landroid/content/Context;->getString(I)Ljava/lang/String;")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
@@ -301,15 +299,15 @@ pub(in crate::smali_patcher) fn patch_open_debug_compose_title(
         patched.push_str(&content[..method_match.start()]);
         patched.push_str(&patched_method);
         patched.push_str(&content[method_match.end()..]);
-        return Ok((patched, 1));
+        return Ok((patched.into(), 1));
     }
 
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
 pub(in crate::smali_patcher) fn patch_open_debug_process_event_click(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let process_event = "processEvent(Lcom/ss/android/ugc/aweme/setting/ui/rvmpcompose/group/support/cells/OpenDebugCellEvent;)V";
     let is_current_handler = content.contains(process_event) && content.contains("OpenDebugCellVM");
     let is_legacy_handler = content.contains(".class public final synthetic LX/0lHO;")
@@ -317,7 +315,7 @@ pub(in crate::smali_patcher) fn patch_open_debug_process_event_click(
     if !(is_current_handler || is_legacy_handler)
         || content.contains("FoTokSettingsLauncher;->open(Landroid/content/Context;)V")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
@@ -379,19 +377,19 @@ pub(in crate::smali_patcher) fn patch_open_debug_process_event_click(
         patched.push_str(&content[..method_match.start()]);
         patched.push_str(&patched_method);
         patched.push_str(&content[method_match.end()..]);
-        return Ok((patched, 1));
+        return Ok((patched.into(), 1));
     }
 
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
 pub(in crate::smali_patcher) fn patch_open_debug_action_click(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains(
         "check-cast p0, Lcom/ss/android/ugc/aweme/setting/ui/rvmpcompose/group/support/cells/OpenDebugCellVM;",
     ) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
@@ -439,19 +437,17 @@ pub(in crate::smali_patcher) fn patch_open_debug_action_click(
         patched.push_str(&content[..method_match.start()]);
         patched.push_str(&patched_method);
         patched.push_str(&content[method_match.end()..]);
-        return Ok((patched, 1));
+        return Ok((patched.into(), 1));
     }
 
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
-pub(in crate::smali_patcher) fn patch_open_debug_state_icon(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_open_debug_state_icon(content: &str) -> TransformResult<'_> {
     const ICON_RESOURCE_METHOD: &str = "FoTokSettingsIcon;->resourceId()I";
     if !content.contains("OpenDebugCellState(eventSink=") || content.contains(ICON_RESOURCE_METHOD)
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let class_pattern = Regex::new(r#"(?m)^\.class[^\n]*[ \t](?P<class>L[^;\s]+;)[ \t]*$"#)?;
@@ -462,7 +458,7 @@ pub(in crate::smali_patcher) fn patch_open_debug_state_icon(
         r#"(?m)^(?P<indent>[ \t]*)sget-object[ \t]+(?P<icon>[vp]\d+),[ \t]+L[^;\s]+;->[^\s:]+:(?P<type>L[^;\s]+;)[ \t]*$"#,
     )?;
     let Some(class_captures) = class_pattern.captures(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let class_type = class_captures
         .name("class")
@@ -523,19 +519,19 @@ pub(in crate::smali_patcher) fn patch_open_debug_state_icon(
         patched.push_str(&content[..constructor_match.start()]);
         patched.push_str(&patched_constructor);
         patched.push_str(&content[constructor_match.end()..]);
-        return Ok((patched, 1));
+        return Ok((patched.into(), 1));
     }
 
-    Ok((content.to_string(), 0))
+    Ok((content.into(), 0))
 }
 
 pub(in crate::smali_patcher) fn patch_tux_icon_drawable_resolver(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     const TUX_ICON_CLASS: &str = "Lcom/bytedance/tux/drawable/TuxIconDrawable;";
     const RESOLVER_METHOD: &str = "FoTokSettingsIcon;->resolve(";
     if !declares_smali_class(content, TUX_ICON_CLASS) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let constructor_pattern = Regex::new(
@@ -546,11 +542,11 @@ pub(in crate::smali_patcher) fn patch_tux_icon_drawable_resolver(
         regex::escape(TUX_ICON_CLASS)
     ))?;
     let Some(constructor_match) = constructor_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let constructor = constructor_match.as_str();
     let Some(store_captures) = drawable_store_pattern.captures(constructor) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let field = &store_captures["field"];
     if content.contains(RESOLVER_METHOD) {
@@ -590,12 +586,12 @@ pub(in crate::smali_patcher) fn patch_tux_icon_drawable_resolver(
     patched.push_str(&patched_constructor);
     patched.push_str(&content[constructor_match.end()..]);
     let (patched, _) = patch_tux_icon_state(&patched, field)?;
-    Ok((patched, 1))
+    Ok((patched.into_owned().into(), 1))
 }
 
-fn patch_tux_icon_state(content: &str, field: &str) -> Result<(String, usize)> {
+fn patch_tux_icon_state<'a>(content: &'a str, field: &str) -> TransformResult<'a> {
     if content.contains(":fotok_stock_stateful") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     // Both supported Tux versions reserve v0 and only consult their tint list here.
     // Leave their original return logic in place for ordinary drawables and tint changes.
@@ -604,7 +600,7 @@ fn patch_tux_icon_state(content: &str, field: &str) -> Result<(String, usize)> {
     let change =
         Regex::new(r"(?m)(^\.method public final onStateChange\(\[I\)Z\n    \.registers 3\n)")?;
     if !stateful.is_match(content) || !change.is_match(content) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let wrapper = "Ldev/fotok/bridge/FoTokSettingsIconDrawable;";
     let load = format!("    iget-object v0, p0, {field}");
@@ -615,12 +611,18 @@ fn patch_tux_icon_state(content: &str, field: &str) -> Result<(String, usize)> {
         "$1\n{load}\n    instance-of v0, v0, {wrapper}\n    if-eqz v0, :fotok_stock_state\n{load}\n    invoke-virtual {{v0, p1}}, Landroid/graphics/drawable/Drawable;->setState([I)Z\n    move-result v0\n    if-eqz v0, :fotok_stock_state\n    invoke-virtual {{p0}}, Landroid/graphics/drawable/Drawable;->invalidateSelf()V\n    :fotok_stock_state\n"
     );
     let patched = stateful.replace(content, is_stateful.as_str());
-    Ok((change.replace(&patched, on_change.as_str()).into_owned(), 1))
+    Ok((
+        change
+            .replace(&patched, on_change.as_str())
+            .into_owned()
+            .into(),
+        1,
+    ))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_compose_support_menu(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let support_markers = [
         "SupportGroupVM",
         "OpenDebug",
@@ -638,7 +640,7 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_support_menu(
         .iter()
         .any(|marker| content.contains(marker))
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let mut patched = content.to_string();
@@ -646,13 +648,13 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_support_menu(
 
     let (state_icon_patched, state_icon_replacements) = patch_open_debug_state_icon(&patched)?;
     if state_icon_replacements > 0 {
-        patched = state_icon_patched;
+        patched = state_icon_patched.into_owned();
         replacements += state_icon_replacements;
     }
 
     let (tux_icon_patched, tux_icon_replacements) = patch_tux_icon_drawable_resolver(&patched)?;
     if tux_icon_replacements > 0 {
-        patched = tux_icon_patched;
+        patched = tux_icon_patched.into_owned();
         replacements += tux_icon_replacements;
     }
 
@@ -663,7 +665,7 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_support_menu(
         let (converged, convergence_replacements) =
             patch_support_list_at_state_convergence(&patched)?;
         if convergence_replacements > 0 {
-            patched = converged;
+            patched = converged.into_owned();
             replacements += convergence_replacements;
         }
     }
@@ -746,13 +748,13 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_support_menu(
 
     let (titled_state, title_state_replacements) = patch_open_debug_state_title(&patched)?;
     if title_state_replacements > 0 {
-        patched = titled_state;
+        patched = titled_state.into_owned();
         replacements += title_state_replacements;
     }
 
     let (titled_compose, title_compose_replacements) = patch_open_debug_compose_title(&patched)?;
     if title_compose_replacements > 0 {
-        patched = titled_compose;
+        patched = titled_compose.into_owned();
         replacements += title_compose_replacements;
     }
 
@@ -845,13 +847,13 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_support_menu(
 
     let (clicked_event, click_event_replacements) = patch_open_debug_process_event_click(&patched)?;
     if click_event_replacements > 0 {
-        patched = clicked_event;
+        patched = clicked_event.into_owned();
         replacements += click_event_replacements;
     }
 
     let (clicked_action, click_action_replacements) = patch_open_debug_action_click(&patched)?;
     if click_action_replacements > 0 {
-        patched = clicked_action;
+        patched = clicked_action.into_owned();
         replacements += click_action_replacements;
     }
 
@@ -898,18 +900,16 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_support_menu(
         }
     }
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
-pub(in crate::smali_patcher) fn patch_fotok_version_footer(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_version_footer(content: &str) -> TransformResult<'_> {
     const STOCK: &str = "Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V";
     const BRIDGE: &str = "Ldev/fotok/bridge/FoTokVersionText;->setText(Landroid/widget/TextView;Ljava/lang/CharSequence;)V";
     if !content.contains(STOCK)
         || content.contains(".class public final Ldev/fotok/bridge/FoTokVersionText;")
     {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let pattern = Regex::new(&format!(
         r"(?m)^([ \t]*)invoke-virtual(\s+\{{[vp]\d+,\s*[vp]\d+\}},\s*){}([ \t]*(?:#[^\n]*)?)$",
@@ -917,23 +917,21 @@ pub(in crate::smali_patcher) fn patch_fotok_version_footer(
     ))?;
     let count = pattern.find_iter(content).count();
     Ok((
-        pattern
-            .replace_all(content, format!("${{1}}invoke-static${{2}}{BRIDGE}${{3}}"))
-            .into_owned(),
+        pattern.replace_all(content, format!("${{1}}invoke-static${{2}}{BRIDGE}${{3}}")),
         count,
     ))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_compose_version_footer(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if content.contains(".class public final LX/0l6D;") && content.contains("const v7, 0x7f11787d")
     {
         let anchor = "    check-cast v4, Ljava/lang/String;\n\n    invoke-virtual {v0, v1}, LX/01XG;->LJJJJJ(Z)V\n\n    const v5, -0x6815fd56";
         let call =
             "Ldev/fotok/bridge/FoTokVersionText;->append(Ljava/lang/String;)Ljava/lang/String;";
         if content.contains(call) {
-            return Ok((content.to_owned(), 0));
+            return Ok((content.into(), 0));
         }
         if content.matches(anchor).count() != 1 {
             anyhow::bail!("48.0.4 version footer anchor changed");
@@ -941,7 +939,7 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_version_footer(
         let replacement = format!(
             "    check-cast v4, Ljava/lang/String;\n\n    invoke-static {{v4}}, {call}\n\n    move-result-object v4\n\n    invoke-virtual {{v0, v1}}, LX/01XG;->LJJJJJ(Z)V\n\n    const v5, -0x6815fd56"
         );
-        return Ok((content.replacen(anchor, &replacement, 1), 1));
+        return Ok((content.replacen(anchor, &replacement, 1).into(), 1));
     }
     const CLASS_MARKER: &str = ".class public final LX/0l6D;";
     const METHOD_MARKER: &str = ".method public static final LIZIZ(LX/0l6E;LX/009W;I)V";
@@ -966,7 +964,7 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_version_footer(
         || content.contains(BRIDGE_CALL)
         || content.matches(FOOTER_ANCHOR).count() != 1
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let replacement = concat!(
@@ -977,5 +975,5 @@ pub(in crate::smali_patcher) fn patch_fotok_compose_version_footer(
         "    invoke-virtual {v0, v1}, LX/01XG;->LJJJJJL(Z)V\n\n",
         "    const v5, -0x6815fd56"
     );
-    Ok((content.replacen(FOOTER_ANCHOR, replacement, 1), 1))
+    Ok((content.replacen(FOOTER_ANCHOR, replacement, 1).into(), 1))
 }

@@ -80,11 +80,13 @@ const WATERMARK_MARKERS: &[&[u8]] = &[
 /// Byte markers for smali-only FoTok hooks that are not covered by settings,
 /// watermark, or region-invoke heuristics.
 const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
+    b"setDiggAnimationListener",
     b"LX/0FDU;",
     b"LX/0ICi;",
     b"Lcom/ss/android/ugc/aweme/resources/ChatCustomizeResourceHelper;",
     b"isLockedWheeBubble",
     b"screenBrightness",
+    b"changeBackground isDark: ",
     b"Lcom/ss/android/vesdk/VECameraSettings;",
     b"Lcom/ss/android/ugc/awemepushlib/manager/MessageShowHandler;",
     b"com/ss/android/ugc/aweme/app/host/AwemeHostApplication;",

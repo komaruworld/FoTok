@@ -1,12 +1,13 @@
-use anyhow::{Context, Result, ensure};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::{Context, ensure};
 use regex::Regex;
 
 const SETTINGS_CLASS: &str = "Lcom/ss/android/vesdk/VECameraSettings;";
 const CAMERA_TYPE: &str = "Lcom/ss/android/vesdk/VECameraSettings$CAMERA_TYPE;";
 
-pub(in crate::smali_patcher) fn patch_fotok_camera_type(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_camera_type(content: &str) -> TransformResult<'_> {
     if super::smali_class_descriptor(content) != Some(SETTINGS_CLASS) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let signature = format!(" getCameraType(){CAMERA_TYPE}");
     let header = content
@@ -19,7 +20,7 @@ pub(in crate::smali_patcher) fn patch_fotok_camera_type(content: &str) -> Result
         .context("unterminated camera getter")?;
     let hook = format!("Ldev/fotok/bridge/FoTokCamera60Fps;->select({CAMERA_TYPE}){CAMERA_TYPE}");
     if body.contains(&hook) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let returns = Regex::new(r"(?m)^(?P<indent>[ \t]*)return-object (?P<reg>[vp][0-9]+)[ \t]*$")?;
     let count = returns.find_iter(body).count();
@@ -30,14 +31,14 @@ pub(in crate::smali_patcher) fn patch_fotok_camera_type(content: &str) -> Result
         format!("{indent}invoke-static/range {{{reg} .. {reg}}}, {hook}\n\n{indent}move-result-object {reg}\n\n{indent}return-object {reg}")
     });
     Ok((
-        format!("{prefix}{header}{patched}.end method{suffix}"),
+        format!("{prefix}{header}{patched}.end method{suffix}").into(),
         count,
     ))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_recording_quality(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let (signature, anchor, hook, after) = match super::smali_class_descriptor(content) {
         Some("Lcom/ss/android/vesdk/VECameraCapture;") => (
             "(Lcom/ss/android/vesdk/VECameraSettings;)L",
@@ -62,7 +63,7 @@ pub(in crate::smali_patcher) fn patch_fotok_recording_quality(
                 false,
             )
         }
-        _ => return Ok((content.to_owned(), 0)),
+        _ => return Ok((content.into(), 0)),
     };
     let mut candidates = content.match_indices(".method ").filter_map(|(start, _)| {
         let (_, body) = content[start..].split_once('\n')?;
@@ -83,7 +84,7 @@ pub(in crate::smali_patcher) fn patch_fotok_recording_quality(
         "ambiguous VESDK recording method {signature}"
     );
     if body.contains(hook) {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let mut offset = start;
     let mut matches = Vec::new();
@@ -99,5 +100,5 @@ pub(in crate::smali_patcher) fn patch_fotok_recording_quality(
     );
     let mut patched = content.to_owned();
     patched.insert_str(matches[0], &format!("    {hook}\n\n"));
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }

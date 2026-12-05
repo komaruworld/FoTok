@@ -14,6 +14,7 @@ fn standard_pipeline_preserves_transform_order() {
         [
             "baseline regex rules",
             "respect system brightness",
+            "apply Android wallpaper colors",
             "remove obsolete stats hooks",
             "override count getters",
             "format zero feed counts",
@@ -72,6 +73,7 @@ fn standard_pipeline_preserves_transform_order() {
             "show RSS fake messages",
             "add native JSON actions",
             "capture message media info",
+            "display message time",
             "capture message JSON",
             "restore recalled direct messages",
             "enable sticker quick save",
@@ -84,13 +86,26 @@ fn standard_pipeline_preserves_transform_order() {
 }
 
 #[test]
+fn chaining_an_unchanged_rule_reuses_the_input_buffer() {
+    let (result, count) = chain_patch(("original".into(), 0), |text| Ok((text.into(), 0))).unwrap();
+    assert!(matches!(result, Cow::Borrowed("original")));
+    assert_eq!(count, 0);
+
+    let modified = String::from("patched");
+    let buffer = modified.as_ptr();
+    let (result, count) = chain_patch((modified.into(), 2), |text| Ok((text.into(), 0))).unwrap();
+    assert_eq!(result.as_ptr(), buffer);
+    assert_eq!(count, 2);
+}
+
+#[test]
 fn pipeline_discards_candidate_when_transform_reports_no_replacements() {
-    fn uncounted_change(_: &str) -> Result<(String, usize)> {
-        Ok(("must not survive".to_owned(), 0))
+    fn uncounted_change(_: &str) -> TransformResult<'_> {
+        Ok(("must not survive".to_owned().into(), 0))
     }
 
-    fn counted_change(content: &str) -> Result<(String, usize)> {
-        Ok((format!("{content} patched"), 1))
+    fn counted_change(content: &str) -> TransformResult<'_> {
+        Ok((format!("{content} patched").into(), 1))
     }
 
     let pipeline = PatchPipeline {

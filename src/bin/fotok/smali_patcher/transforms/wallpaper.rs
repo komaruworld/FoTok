@@ -1,3 +1,4 @@
+use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Context, Result, bail};
 use regex::Regex;
 
@@ -5,7 +6,7 @@ const LOG_MARKER: &str = "# FOTOK_WALLPAPER_PERMISSION_LOG";
 
 pub(in crate::smali_patcher) fn patch_fotok_wallpaper_diagnostics(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let (signature, minimum_registers, repository) = if content.contains(
         "Lcom/ss/android/ugc/aweme/api/WallpaperCheckPermissionResponse;->canUploadCustomWallpaper:Z",
     ) && content.contains("checkAlbumPermission convId=")
@@ -26,7 +27,7 @@ pub(in crate::smali_patcher) fn patch_fotok_wallpaper_diagnostics(
             false,
         )
     } else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     let pattern = Regex::new(&format!(
@@ -40,7 +41,7 @@ pub(in crate::smali_patcher) fn patch_fotok_wallpaper_diagnostics(
     let method_match = methods[0];
     let method = method_match.as_str();
     if method.contains(LOG_MARKER) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let registers = Regex::new(r"(?m)^    \.registers (\d+)\r?$")?;
     let register_count = registers
@@ -58,7 +59,7 @@ pub(in crate::smali_patcher) fn patch_fotok_wallpaper_diagnostics(
     };
     let mut patched = content.to_string();
     patched.replace_range(method_match.range(), &patched_method);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 fn patch_permission_verdict(method: &str) -> Result<String> {

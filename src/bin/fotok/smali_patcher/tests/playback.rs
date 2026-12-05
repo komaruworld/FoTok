@@ -1,6 +1,63 @@
 use super::*;
 
 #[test]
+fn playback_speed_inherits_remembered_speed_only_for_a_different_item() {
+    let getter = |name, field| {
+        format!(
+            r#".method public static {name}(Lcom/ss/android/ugc/aweme/feed/model/Aweme;)F
+    .registers 3
+
+    sget-object v0, LX/SpeedState;->LIZIZ:Lcom/ss/android/ugc/aweme/feed/model/Aweme;
+
+    invoke-static {{v1, v0}}, Landroid/text/TextUtils;->equals(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Z
+
+    move-result v0
+
+    if-nez v0, :same_item
+
+    const/high16 v0, 0x3f800000
+
+    return v0
+
+    :same_item
+    sget v0, LX/SpeedState;->{field}:F
+
+    return v0
+.end method
+"#
+        )
+    };
+    let stored_selection = r#".method public static select()V
+    .registers 1
+
+    const-string v0, "swipe_up_lock_persist"
+
+    return-void
+.end method
+"#;
+    let smali = format!(
+        ".class public final LX/SpeedState;\n.super Ljava/lang/Object;\n\n{}\n{}\n{stored_selection}",
+        getter("LIZIZ", "LIZLLL"),
+        getter("LIZJ", "LIZJ")
+    );
+
+    let (patched, replacements) =
+        patch_fotok_playback_speed(&smali).expect("patch speed inherited by the next item");
+    assert_eq!(replacements, 2);
+    for method in patched.split(".end method").take(2) {
+        let same_item_branch = method.find("if-nez v0, :same_item").unwrap();
+        let remembered = method.find("FoTokPlayback;->getPlaybackSpeed()F").unwrap();
+        let same_item_read = method.find(":same_item\n    sget").unwrap();
+        assert!(same_item_branch < remembered && remembered < same_item_read);
+    }
+    assert!(patched.ends_with(stored_selection));
+    let (repatched, replacements) =
+        patch_fotok_playback_speed(&patched).expect("repatch inherited speed");
+    assert_eq!(replacements, 0);
+    assert_eq!(repatched, patched);
+}
+
+#[test]
 fn playback_speed_remembers_first_selected_speed_result() {
     let smali = r#".class public abstract Lcom/ss/android/ugc/aweme/feed/panel/BaseListFragmentPanel;
 .super LX/0Pnz;

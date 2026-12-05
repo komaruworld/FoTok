@@ -1,5 +1,7 @@
-use anyhow::{Result, bail};
+use crate::smali_patcher::transforms::TransformResult;
+use anyhow::bail;
 use regex::{Captures, Regex};
+use std::sync::LazyLock;
 
 const CALLBACK_MARKER: &str = "# FOTOK_DISABLE_SCREEN_CAPTURE_CALLBACK";
 const CLEAR_MODE_CLASS: &str = concat!(
@@ -12,63 +14,67 @@ const DISPLAY_ADDED_PATCH_MARKER: &str = "# FOTOK_DISABLE_DISPLAY_ADDED";
 const DISPLAY_REMOVED_LOG_MARKER: &str = "[onDisplayRemoved]";
 const DISPLAY_REMOVED_METHOD: &str = "onDisplayRemoved";
 const DISPLAY_REMOVED_PATCH_MARKER: &str = "# FOTOK_DISABLE_DISPLAY_REMOVED";
-
-pub(in crate::smali_patcher) fn patch_fotok_screen_capture_detection(
-    content: &str,
-) -> Result<(String, usize)> {
-    let (mut patched, mut replacements) = disable_clear_mode_callbacks(content)?;
-
-    let callback_pattern = Regex::new(concat!(
+static CALLBACK_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
         r"(?m)^(?P<indent>[ \t]*)invoke-virtual(?:/range)?[ \t]+",
         r"\{[^}\r\n]+\},[ \t]+Landroid/app/Activity;->",
         r"(?:registerScreenCaptureCallback\(Ljava/util/concurrent/Executor;",
         r"Landroid/app/Activity\$ScreenCaptureCallback;\)|",
         r"unregisterScreenCaptureCallback\(Landroid/app/Activity\$ScreenCaptureCallback;\))",
         r"V[ \t]*\r?$"
-    ))?;
-    let callback_count = callback_pattern.find_iter(&patched).count();
+    ))
+    .expect("valid screen capture callback pattern")
+});
+
+pub(in crate::smali_patcher) fn patch_fotok_screen_capture_detection(
+    content: &str,
+) -> TransformResult<'_> {
+    let (mut patched, mut replacements) = disable_clear_mode_callbacks(content)?;
+
+    let callback_count = CALLBACK_PATTERN.find_iter(&patched).count();
     if callback_count == 0 {
         return Ok((patched, replacements));
     }
 
-    patched = callback_pattern
+    patched = CALLBACK_PATTERN
         .replace_all(&patched, |captures: &Captures<'_>| {
             let indent = captures.name("indent").expect("callback indent").as_str();
             format!("{indent}{CALLBACK_MARKER}\n{indent}nop")
         })
-        .into_owned();
+        .into_owned()
+        .into();
     replacements += callback_count;
 
     Ok((patched, replacements))
 }
 
-fn disable_clear_mode_callbacks(content: &str) -> Result<(String, usize)> {
+fn disable_clear_mode_callbacks(content: &str) -> TransformResult<'_> {
     if !content.contains(CLEAR_MODE_CLASS) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
-    let (patched, added_replacements) = disable_clear_mode_callback(
+    let initial = disable_clear_mode_callback(
         content,
         DISPLAY_ADDED_METHOD,
         DISPLAY_ADDED_LOG_MARKER,
         DISPLAY_ADDED_PATCH_MARKER,
     )?;
-    let (patched, removed_replacements) = disable_clear_mode_callback(
-        &patched,
-        DISPLAY_REMOVED_METHOD,
-        DISPLAY_REMOVED_LOG_MARKER,
-        DISPLAY_REMOVED_PATCH_MARKER,
-    )?;
-
-    Ok((patched, added_replacements + removed_replacements))
+    super::chain_patch(initial, |text| {
+        disable_clear_mode_callback(
+            text,
+            DISPLAY_REMOVED_METHOD,
+            DISPLAY_REMOVED_LOG_MARKER,
+            DISPLAY_REMOVED_PATCH_MARKER,
+        )
+    })
 }
 
-fn disable_clear_mode_callback(
-    content: &str,
+fn disable_clear_mode_callback<'a>(
+    content: &'a str,
     method_name: &str,
     log_marker: &str,
     patch_marker: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let method_pattern = Regex::new(&format!(
         r"(?ms)^\.method[^\r\n]*\s{}\(I\)V[ \t]*\r?\n.*?^\.end method[ \t]*\r?$",
         regex::escape(method_name)
@@ -92,7 +98,7 @@ fn disable_clear_mode_callback(
         if !method.contains(&format!("    {patch_marker}\n    return-void")) {
             bail!("screen-capture target {method_name}(I)V contains a partial FoTok patch");
         }
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     if patch_marker_count != 0 {
         bail!("screen-capture target {method_name}(I)V contains duplicate FoTok patches");
@@ -112,5 +118,5 @@ fn disable_clear_mode_callback(
     patched.push_str(&content[..method_match.start()]);
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }

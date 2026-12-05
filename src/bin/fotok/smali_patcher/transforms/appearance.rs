@@ -1,13 +1,11 @@
-use anyhow::Result;
+use crate::smali_patcher::transforms::TransformResult;
 use regex::Regex;
 
 use crate::class_profile::classes;
 
-pub(in crate::smali_patcher) fn remove_obsolete_stats_hooks(
-    content: &str,
-) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn remove_obsolete_stats_hooks(content: &str) -> TransformResult<'_> {
     if !content.contains("Ldev/fotok/bridge/FoTokStats;") {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let lines: Vec<&str> = content.lines().collect();
@@ -41,7 +39,7 @@ pub(in crate::smali_patcher) fn remove_obsolete_stats_hooks(
         patched.push('\n');
     }
 
-    Ok((patched, replacements))
+    Ok((patched.into(), replacements))
 }
 
 pub(in crate::smali_patcher) fn smali_class_descriptor(content: &str) -> Option<&str> {
@@ -70,12 +68,31 @@ pub(in crate::smali_patcher) fn is_stats_track_call(line: &str, register: &str) 
 
 pub(in crate::smali_patcher) fn patch_fotok_like_state_drawables(
     content: &str,
-) -> Result<(String, usize)> {
-    if smali_class_descriptor(content) != Some(classes().like_drawable.as_str())
-        || content.contains("FoTokAccentView;->applyLikeDrawablePairAfterStock(")
-    {
-        return Ok((content.to_owned(), 0));
+) -> TransformResult<'_> {
+    let owner = classes().like_drawable.as_str();
+    if smali_class_descriptor(content) != Some(owner) {
+        return Ok((content.into(), 0));
     }
+    let selector = patch_like_selector(content)?;
+    super::chain_patch(selector, |text| {
+        // The alternate tap animation asks for the filled drawable directly,
+        // before fetching the unselected outline and starting its animator.
+        let call = format!(
+            "    invoke-static {{v0, p2}}, {owner}->LJII(Landroid/content/Context;Lcom/ss/android/ugc/aweme/feed/model/Aweme;)Landroid/graphics/drawable/Drawable;"
+        );
+        let pattern = Regex::new(&format!(
+            r"(?m){}\n\s*move-result-object v1\n\s*(invoke-virtual \{{p0\}}, Landroid/view/View;->getContext\(\)Landroid/content/Context;)",
+            regex::escape(&call)
+        ))?;
+        let count = pattern.find_iter(text).count();
+        let replacement = format!(
+            "{call}\n    move-result-object v1\n    invoke-static {{v0, v1}}, Ldev/fotok/bridge/FoTokAccentView;->applyLikeDrawablePairAfterStock(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V\n    $1"
+        );
+        Ok((pattern.replace_all(text, replacement), count))
+    })
+}
+
+fn patch_like_selector(content: &str) -> TransformResult<'_> {
     // Read the checked state from the selector itself. The order of the stock
     // filter calls does not identify which drawable represents a like.
     let checked = Regex::new(concat!(
@@ -85,10 +102,10 @@ pub(in crate::smali_patcher) fn patch_fotok_like_state_drawables(
         r"Landroid/graphics/drawable/StateListDrawable;->addState\(\[ILandroid/graphics/drawable/Drawable;\)V)$"
     ))?;
     let Some(c) = checked.captures(content) else {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     };
     if c["state"] != c["assigned"] || c["array"] != c["used"] {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     let at = c.name("add").expect("state insertion point").start();
     let mut patched = content.to_owned();
@@ -96,14 +113,14 @@ pub(in crate::smali_patcher) fn patch_fotok_like_state_drawables(
         "invoke-static {{p0, {}}}, Ldev/fotok/bridge/FoTokAccentView;->applyLikeDrawablePairAfterStock(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V\n\n    ",
         &c["icon"]
     ));
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     let Some(class_descriptor) = smali_class_descriptor(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let (selected_icon_field, likes_text_field, anchor_kind, bridge_method) = match class_descriptor
     {
@@ -146,30 +163,30 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
             CommentLikeAnchor::BeforeReturn,
             "applyCompactCommentLikeChild",
         ),
-        _ => return Ok((content.to_string(), 0)),
+        _ => return Ok((content.into(), 0)),
     };
     if content.contains(&format!("FoTokAccentView;->{bridge_method}(")) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let icon_declaration =
         format!(".field public {selected_icon_field}:Lcom/bytedance/tux/icon/TuxIconView;");
     let text_declaration =
         format!(".field public {likes_text_field}:Lcom/bytedance/tux/input/TuxTextView;");
     if !content.contains(&icon_declaration) || !content.contains(&text_declaration) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)\.method [^\n]*\(Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Integer;ZZ\)V\n.*?\.end method"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let method = &content[method_match.start()..method_match.end()];
 
     let registers_pattern = Regex::new(r"(?m)^(?P<indent>\s*)\.registers (?P<count>\d+)$")?;
     let Some(registers_match) = registers_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let register_count = registers_match
         .name("count")
@@ -178,7 +195,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
         .parse::<usize>()?;
     const PARAMETER_WORDS: usize = 6;
     if register_count < PARAMETER_WORDS {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
     let scratch_register = format!("v{}", register_count - PARAMETER_WORDS);
     let registers_line = registers_match
@@ -208,7 +225,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
             let event_gate_pattern = Regex::new(r"(?m)^(?P<indent>\s*)if-eqz p5, :[A-Za-z0-9_]+$")?;
             let event_gates: Vec<_> = event_gate_pattern.captures_iter(&patched_method).collect();
             if event_gates.len() != 1 {
-                return Ok((content.to_string(), 0));
+                return Ok((content.into(), 0));
             }
             let event_gate = event_gates[0].get(0).expect("comment event gate").as_str();
             let indent = event_gates[0]
@@ -226,7 +243,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
                 Regex::new(r"(?m)^(?P<label>\s*:[A-Za-z0-9_]+)\n(?P<indent>\s*)return-void$")?;
             let returns: Vec<_> = return_pattern.captures_iter(&patched_method).collect();
             if returns.len() != 1 {
-                return Ok((content.to_string(), 0));
+                return Ok((content.into(), 0));
             }
             let return_block = returns[0].get(0).expect("comment return block").as_str();
             let label = returns[0]
@@ -250,7 +267,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
     patched.push_str(&patched_method);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 #[derive(Clone, Copy)]
@@ -261,19 +278,19 @@ pub(in crate::smali_patcher) enum CommentLikeAnchor {
 
 pub(in crate::smali_patcher) fn patch_missing_block_user_toast_strings(
     content: &str,
-) -> Result<(String, usize)> {
+) -> TransformResult<'_> {
     if !content.contains(
         ".class public final Lcom/ss/android/ugc/aweme/im/sdk/common/controller/block/BlockUserController;",
     ) || content.contains("FoTok block user fallback toast")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(
         r#"(?s)\.method public final LJIIL\(ILandroid/app/Activity;\)V\s+\.registers\s+\d+.*?\.end method"#,
     )?;
     if !method_pattern.is_match(content) {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let replacement = r#".method public final LJIIL(ILandroid/app/Activity;)V
@@ -307,27 +324,26 @@ pub(in crate::smali_patcher) fn patch_missing_block_user_toast_strings(
 .end method"#;
 
     let patched = method_pattern.replace(content, replacement).into_owned();
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 /// Removes the "@author:" attribution TikTok adds when copying a comment.
 pub(in crate::smali_patcher) fn patch_fotok_comment_clipboard_attribution(
     content: &str,
-) -> Result<(String, usize)> {
-    let (content, clip_data_hooks) = patch_comment_clip_data_prefix(content)?;
-    let (content, helper_hooks) = patch_clipboard_helper_attribution(&content)?;
-    Ok((content, clip_data_hooks + helper_hooks))
+) -> TransformResult<'_> {
+    let initial = patch_comment_clip_data_prefix(content)?;
+    super::chain_patch(initial, patch_clipboard_helper_attribution)
 }
 
 /// TikTok 47.1.3 copies a comment through a dedicated ClipData builder that
 /// receives the "@author: " prefix and the comment text separately, so the
 /// prefix can be dropped exactly instead of being parsed out of the text.
-fn patch_comment_clip_data_prefix(content: &str) -> Result<(String, usize)> {
+fn patch_comment_clip_data_prefix(content: &str) -> TransformResult<'_> {
     const COPY_LABEL: &str = "\"copy_label\"";
 
     if !content.contains(COPY_LABEL) || content.contains("FoTokClipboard;->dropCommentAttribution")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(concat!(
@@ -339,7 +355,7 @@ fn patch_comment_clip_data_prefix(content: &str) -> Result<(String, usize)> {
         .find_iter(content)
         .find(|candidate| candidate.as_str().contains(COPY_LABEL))
     else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     inject_after_register_declaration(
@@ -354,7 +370,7 @@ fn patch_comment_clip_data_prefix(content: &str) -> Result<(String, usize)> {
 
 /// Older TikTok releases pass the whole "@author: text" string to a shared
 /// clipboard helper, so the attribution is stripped from the text itself.
-fn patch_clipboard_helper_attribution(content: &str) -> Result<(String, usize)> {
+fn patch_clipboard_helper_attribution(content: &str) -> TransformResult<'_> {
     const NEW_PLAIN_TEXT_CALL: &str = concat!(
         "Landroid/content/ClipData;->newPlainText(",
         "Ljava/lang/CharSequence;Ljava/lang/CharSequence;)",
@@ -364,7 +380,7 @@ fn patch_clipboard_helper_attribution(content: &str) -> Result<(String, usize)> 
     if !content.contains(NEW_PLAIN_TEXT_CALL)
         || content.contains("FoTokClipboard;->stripCommentAttribution")
     {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     }
 
     let method_pattern = Regex::new(concat!(
@@ -377,7 +393,7 @@ fn patch_clipboard_helper_attribution(content: &str) -> Result<(String, usize)> 
         .find_iter(content)
         .find(|candidate| candidate.as_str().contains(NEW_PLAIN_TEXT_CALL))
     else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
 
     inject_after_register_declaration(
@@ -390,16 +406,16 @@ fn patch_clipboard_helper_attribution(content: &str) -> Result<(String, usize)> 
     )
 }
 
-fn inject_after_register_declaration(
-    content: &str,
+fn inject_after_register_declaration<'a>(
+    content: &'a str,
     method_match: regex::Match<'_>,
     hook_lines: &[&str],
-) -> Result<(String, usize)> {
+) -> TransformResult<'a> {
     let method = method_match.as_str();
     let register_pattern =
         Regex::new(r"(?m)^(?P<indent>[ \t]*)\.(?:registers|locals)\s+\d+[ \t]*$")?;
     let Some(registers) = register_pattern.captures(method) else {
-        return Ok((content.to_string(), 0));
+        return Ok((content.into(), 0));
     };
     let registers_match = registers.get(0).expect("register declaration capture");
     let indent = registers
@@ -418,42 +434,105 @@ fn inject_after_register_declaration(
     patched.push_str(&method[registers_match.end()..]);
     patched.push_str(&content[method_match.end()..]);
 
-    Ok((patched, 1))
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_like_lottie_animation(
     content: &str,
-) -> Result<(String, usize)> {
-    if smali_class_descriptor(content) != Some(classes().like_drawable.as_str())
-        || content.contains(" setImageDrawable(Landroid/graphics/drawable/Drawable;)V")
-    {
-        return Ok((content.to_owned(), 0));
+) -> TransformResult<'_> {
+    let host = smali_class_descriptor(content);
+    if let Some(host @ ("LX/04PO;" | "LX/05zn;")) = host {
+        return patch_double_tap_like_animation(content, host);
     }
-    let Some(parent) = content
-        .lines()
-        .find_map(|line| line.strip_prefix(".super "))
-    else {
-        return Ok((content.to_owned(), 0));
-    };
+    if host != Some(classes().like_drawable.as_str()) || content.contains("->beginLikeFrame(") {
+        return Ok((content.into(), 0));
+    }
     let lottie = if crate::class_profile::tiktok_version() == "48.0.4" {
         "LX/00QK;"
     } else {
         "LX/00R6;"
     };
-    if !content.contains(&format!("instance-of v0, v1, {lottie}")) {
-        return Ok((content.to_owned(), 0));
+    let signature = ".method public onDraw(Landroid/graphics/Canvas;)V\n";
+    let Some((start, end)) = content.split_once(signature) else {
+        return Ok((content.into(), 0));
+    };
+    let Some((method, tail)) = end.split_once(".end method") else {
+        return Ok((content.into(), 0));
+    };
+    if !method.contains(".registers 3")
+        || !method.contains(":try_start_0")
+        || !method.contains("throw v0")
+        || !method.contains("->onDraw(Landroid/graphics/Canvas;)V")
+    {
+        return Ok((content.into(), 0));
     }
-    // Lottie installs its drawable asynchronously. Switching back to a
-    // selector must remove the animation layer before drawing the next frame.
+    // Both loading and reusing a Lottie composition reach the same draw path.
+    let method = method
+        .replacen(".registers 3", ".registers 4", 1)
+        .replacen(
+            ":try_start_0",
+            &format!(
+                "const/4 v1, -0x1\n    invoke-virtual {{p0}}, Landroid/widget/ImageView;->getDrawable()Landroid/graphics/drawable/Drawable;\n    move-result-object v0\n    instance-of v0, v0, {lottie}\n    if-eqz v0, :try_start_0\n    invoke-static {{p0, p1}}, Ldev/fotok/bridge/FoTokAccentView;->beginLikeFrame(Landroid/widget/ImageView;Landroid/graphics/Canvas;)I\n    move-result v1\n    :try_start_0"
+            ),
+            1,
+        );
+    let finish = "invoke-static {p1, v1}, Ldev/fotok/bridge/FoTokAccentView;->endLikeFrame(Landroid/graphics/Canvas;I)V";
+    let method = method
+        .replacen("throw v0", &format!("{finish}\n    throw v0"), 1)
+        .replacen("return-void", &format!("{finish}\n    return-void"), 1);
+    let patched = format!("{start}{signature}{method}.end method{tail}");
+    let legacy_setter = Regex::new(
+        r"(?m)^\.method public setImageDrawable\(Landroid/graphics/drawable/Drawable;\)V\n(?:[^\n]*\n)*?    invoke-static \{p0, v0\}, Ldev/fotok/bridge/FoTokAccentView;->applyCurrentLikeLottie\(Landroid/widget/ImageView;Z\)V\n\s*return-void\n\.end method\n",
+    )?;
+    Ok((legacy_setter.replace(&patched, "").into_owned().into(), 1))
+}
+
+fn patch_double_tap_like_animation<'a>(content: &'a str, host: &str) -> TransformResult<'a> {
+    let signature = ".method public final LIZJ(FFLcom/ss/android/ugc/aweme/feed/model/Aweme;)V\n";
+    let Some((start, end)) = content.split_once(signature) else {
+        return Ok((content.into(), 0));
+    };
+    let Some((method, tail)) = end.split_once(".end method") else {
+        return Ok((content.into(), 0));
+    };
+    if method.contains("->doubleTapLikeColor(") {
+        return Ok((content.into(), 0));
+    }
+    let tint = Regex::new(
+        r"(?m)^(    invoke-virtual \{(v\d+), (v\d+)\}, Lcom/bytedance/tux/icon/TuxIconView;->setTintColor\(I\)V)$",
+    )?;
+    let cached = Regex::new(&format!(
+        r"(?m)^    sget-object (v\d+), {}->LLJLIL:Landroid/graphics/drawable/Drawable;\n\s*(?:invoke-virtual \{{(v\d+), (v\d+)\}}, Landroid/widget/ImageView;->setImageDrawable\(Landroid/graphics/drawable/Drawable;\)V|invoke-static \{{(v\d+), (v\d+)\}}, Ldev/fotok/bridge/FoTokIconPackAsset;->setImageDrawable\(Landroid/widget/ImageView;Landroid/graphics/drawable/Drawable;\)V)$",
+        regex::escape(host),
+    ))?;
+    let Some(stock) = cached.captures(method) else {
+        return Ok((content.into(), 0));
+    };
+    let tint_count = tint.find_iter(method).count();
+    let (view, drawable) = if let Some(view) = stock.get(2) {
+        (view.as_str(), &stock[3])
+    } else {
+        (&stock[4], &stock[5])
+    };
+    if &stock[1] != drawable || tint_count == 0 {
+        return Ok((content.into(), 0));
+    }
+    let stock = format!(
+        "{}\n    invoke-static {{{view}}}, Ldev/fotok/bridge/FoTokAccentView;->applyDoubleTapLikeDrawable(Landroid/widget/ImageView;)V",
+        &stock[0],
+    );
+    let method = cached.replace(method, regex::NoExpand(&stock));
+    let method = tint.replace_all(
+        &method,
+        "    invoke-static {$2, $3}, Ldev/fotok/bridge/FoTokAccentView;->doubleTapLikeColor(Landroid/view/View;I)I\n    move-result $3\n$1",
+    );
     Ok((
-        format!(
-            "{content}\n.method public setImageDrawable(Landroid/graphics/drawable/Drawable;)V\n    .locals 1\n\n    invoke-super {{p0, p1}}, {parent}->setImageDrawable(Landroid/graphics/drawable/Drawable;)V\n\n    instance-of v0, p1, {lottie}\n\n    invoke-static {{p0, v0}}, Ldev/fotok/bridge/FoTokAccentView;->applyCurrentLikeLottie(Landroid/widget/ImageView;Z)V\n\n    return-void\n.end method\n"
-        ),
-        1,
+        format!("{start}{signature}{method}.end method{tail}").into(),
+        tint_count + 1,
     ))
 }
 
-pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> TransformResult<'_> {
     let current = crate::class_profile::tiktok_version() == "48.0.4";
     let host = smali_class_descriptor(content);
     if host == Some("Lcom/ss/android/ugc/aweme/feed/assem/avatar/FeedAvatarDefaultAssem;") {
@@ -472,7 +551,7 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Resul
             || content.matches(&animation).count() != 1
             || !content.contains("\"common_feed_anim_follow_people.json\"")
         {
-            return Ok((content.to_owned(), 0));
+            return Ok((content.into(), 0));
         }
         let hook = "Ldev/fotok/bridge/FoTokAccentView;->applyFollowBadge(Landroid/view/View;)V";
         return Ok((
@@ -484,17 +563,19 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Resul
                 .replace(
                     &animation,
                     &format!("{animation}\n\n    invoke-static {{v1}}, {hook}"),
-                ),
+                )
+                .into(),
             2,
         ));
     }
 
-    let (tab, model, key, factory) = if current {
+    let (tab, model, key, factory, dot_factory) = if current {
         (
             "LX/04pX;",
             "LX/04op;->LLJJJ:LX/04qf;",
             "LX/041O;->LIZIZ",
             "LJJIZ",
+            "LJI",
         )
     } else {
         (
@@ -502,36 +583,85 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Resul
             "LX/067h;->LLJJIJIL:LX/067R;",
             "LX/05wK;->LIZIZ",
             "LJJIL",
+            "LJFF",
         )
     };
-    if host != Some(tab) || content.contains("FoTokAccentView;->applyInboxBadge") {
-        return Ok((content.to_owned(), 0));
+    if host != Some(tab) {
+        return Ok((content.into(), 0));
     }
+    let (content, dot_count) = patch_fotok_friends_dot(content, model, key, dot_factory)?;
     let pattern = Regex::new(&format!(
         r"(?ms)^\.method [^\n]* {factory}\(\)Landroid/widget/TextView;\n.*?^\.end method"
     ))?;
-    let Some(method) = pattern.find(content) else {
-        return Ok((content.to_owned(), 0));
+    let Some(method) = pattern.find(&content) else {
+        return Ok((content, dot_count));
     };
     let ret = "    return-object v4";
-    if method.as_str().matches(ret).count() != 1 || !method.as_str().contains("->setBackground(") {
-        return Ok((content.to_owned(), 0));
+    if method.as_str().matches(ret).count() != 1
+        || !method.as_str().contains("->setBackground(")
+        || method
+            .as_str()
+            .contains("FoTokAccentView;->applyInboxBadge")
+    {
+        return Ok((content, dot_count));
     }
     let hook = format!(
         "    iget-object v0, p0, {model}\n\n    iget-object v0, v0, {key}:Ljava/lang/String;\n\n    invoke-static {{v4, v0}}, Ldev/fotok/bridge/FoTokAccentView;->applyInboxBadge(Landroid/widget/TextView;Ljava/lang/String;)V\n\n{ret}"
     );
     Ok((
-        content.replacen(method.as_str(), &method.as_str().replace(ret, &hook), 1),
+        content
+            .replacen(method.as_str(), &method.as_str().replace(ret, &hook), 1)
+            .into(),
+        dot_count + 1,
+    ))
+}
+
+fn patch_fotok_friends_dot<'a>(
+    content: &'a str,
+    model: &str,
+    key: &str,
+    factory: &str,
+) -> TransformResult<'a> {
+    let pattern = Regex::new(&format!(
+        r"(?ms)^\.method public {factory}\(\)Landroid/widget/ImageView;\n.*?^\.end method"
+    ))?;
+    let Some(method) = pattern.find(content) else {
+        return Ok((content.into(), 0));
+    };
+    let method = method.as_str();
+    if method.contains("FoTokAccentView;->applyFriendsDot")
+        || !method.contains("PreDrawableInflate;->LIZ(")
+    {
+        return Ok((content.into(), 0));
+    }
+
+    let drawable_binding = Regex::new(
+        r"(?m)^    (?:invoke-virtual \{v3, v0\}, Landroid/widget/ImageView;->setImageDrawable\(Landroid/graphics/drawable/Drawable;\)V|invoke-static \{v3, v0\}, Ldev/fotok/bridge/FoTokIconPackAsset;->setImageDrawable\(Landroid/widget/ImageView;Landroid/graphics/drawable/Drawable;\)V)\n\s+const/16 v0, 0x8$",
+    )?;
+    let Some(binding) = drawable_binding.find(method) else {
+        return Ok((content.into(), 0));
+    };
+    let bind = binding.as_str();
+    let (call, next) = bind
+        .split_once('\n')
+        .expect("drawable binding followed by const");
+    let hook = format!(
+        "{call}\n\n    iget-object v0, p0, {model}\n\n    iget-object v0, v0, {key}:Ljava/lang/String;\n\n    invoke-static {{v3, v0}}, Ldev/fotok/bridge/FoTokAccentView;->applyFriendsDot(Landroid/widget/ImageView;Ljava/lang/String;)V\n{next}"
+    );
+    Ok((
+        content
+            .replacen(method, &method.replacen(bind, &hook, 1), 1)
+            .into(),
         1,
     ))
 }
 
-pub(in crate::smali_patcher) fn patch_window_brightness(content: &str) -> Result<(String, usize)> {
+pub(in crate::smali_patcher) fn patch_window_brightness(content: &str) -> TransformResult<'_> {
     const FIELD: &str = "Landroid/view/WindowManager$LayoutParams;->screenBrightness:F";
     if !content.contains(FIELD)
         || content.starts_with(".class public final Ldev/fotok/bridge/FoTokBrightness;")
     {
-        return Ok((content.to_owned(), 0));
+        return Ok((content.into(), 0));
     }
     static STORE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     let store = STORE.get_or_init(|| Regex::new(
@@ -539,5 +669,5 @@ pub(in crate::smali_patcher) fn patch_window_brightness(content: &str) -> Result
     ).expect("window brightness store"));
     let count = store.find_iter(content).count();
     let patched = store.replace_all(content, "${1}invoke-static {${2}, ${3}}, Ldev/fotok/bridge/FoTokBrightness;->setWindowBrightness(FLandroid/view/WindowManager$$LayoutParams;)V");
-    Ok((patched.into_owned(), count))
+    Ok((patched, count))
 }
