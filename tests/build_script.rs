@@ -192,6 +192,51 @@ fn dynamic_features_are_processed_individually_in_order() {
 }
 
 #[test]
+fn ci_dex_cache_reuses_only_matching_assembled_content() {
+    let output = Command::new("bash")
+        .args([
+            "-c",
+            r#"
+            source scripts/build.sh
+            test_dir="$(mktemp -d)"
+            trap 'rm -rf -- "$test_dir"' EXIT
+            FOTOK_CI_DEX_CACHE="$test_dir/cache"
+            SMALI_BIN=fake
+            mkdir -p "$FOTOK_CI_DEX_CACHE" "$test_dir/one" "$test_dir/two"
+            printf 'same' > "$test_dir/one/class.smali"
+            cp "$test_dir/one/class.smali" "$test_dir/two/class.smali"
+            count=0
+            assemble_smali() {
+              count=$((count + 1))
+              cp "$1/class.smali" "$2"
+            }
+            assemble_host_dex "$test_dir/one" "$test_dir/first.dex" profile1
+            assemble_host_dex "$test_dir/two" "$test_dir/second.dex" profile1
+            [[ "$count" == 1 ]]
+            cmp "$test_dir/first.dex" "$test_dir/second.dex"
+            assemble_host_dex "$test_dir/two" "$test_dir/third.dex" profile2
+            printf 'different' > "$test_dir/two/class.smali"
+            assemble_host_dex "$test_dir/two" "$test_dir/fourth.dex" profile1
+            [[ "$count" == 3 ]]
+            cmp "$test_dir/two/class.smali" "$test_dir/fourth.dex"
+            for cached in "$FOTOK_CI_DEX_CACHE"/*/host.dex; do
+              printf 'damaged' > "$cached"
+            done
+            assemble_host_dex "$test_dir/two" "$test_dir/fifth.dex" profile1
+            [[ "$count" == 4 ]]
+            cmp "$test_dir/two/class.smali" "$test_dir/fifth.dex"
+        "#,
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
 fn failed_verification_preserves_previous_download() {
     let dir = tempfile::tempdir().unwrap();
     for (input, output) in [("INPUT_APK", "OUT_APK"), ("INPUT_XAPK", "OUT_XAPK")] {

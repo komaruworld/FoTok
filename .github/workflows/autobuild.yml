@@ -43,9 +43,17 @@ jobs:
           echo "FOTOK_PROFILE=$profile" >> "$GITHUB_ENV"
           echo "version=$TIKTOK_VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --target aarch64-linux-android --target armv7-linux-androideabi
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ndk-27.2.12479018
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: Check Rust sources
         run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --target aarch64-linux-android --target armv7-linux-androideabi
           cargo fmt --all -- --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
@@ -75,9 +83,16 @@ jobs:
           [[ "${badging%%$'\n'*}" == "package: name='$package' versionCode='$code' versionName='$TIKTOK_VERSION' "* ]]
           echo "version-code=$code" >> "$GITHUB_OUTPUT"
 
+      - name: Restore assembled DEX cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/fotok-host-dex
+          key: host-dex-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.profile.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'src/**/*.rs', 'compat/**', 'locales/**', 'assets/**', 'android/smali/**', 'scripts/build.sh', 'scripts/rustc-portable.sh', '.github/tiktok-sources.json') }}
+
       - name: Build, sign and verify APK
         env:
           DEX_JOBS: max
+          FOTOK_CI_DEX_CACHE: ${{ runner.temp }}/fotok-host-dex
           KEYSTORE_BASE64: ${{ secrets.FOTOK_KEYSTORE_BASE64 }}
           FOTOK_GIT_LABEL: autobuild
           SIGN_KEY_ALIAS: ${{ secrets.FOTOK_KEY_ALIAS }}
@@ -108,6 +123,16 @@ jobs:
           if-no-files-found: error
           overwrite: true
           compression-level: 0
+          retention-days: 1
+
+      - name: Save OTA patcher for publication
+        if: github.repository == 'komaruworld/fotok' && vars.FOTOK_OTA_ENABLED == 'true' && vars.FOTOK_OTA_PUBLIC_KEY != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fotok-ota-patcher
+          path: target/release/fotok
+          if-no-files-found: error
+          overwrite: true
           retention-days: 1
 
   publish:
@@ -175,7 +200,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
-      RUSTUP_TOOLCHAIN: 1.97.1
       FOTOK_OTA_PUBLIC_KEY: ${{ vars.FOTOK_OTA_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,9 +210,13 @@ jobs:
         with:
           name: fotok-apk
       - name: Prepare OTA tools
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fotok-ota-patcher
+          path: ${{ runner.temp }}/ota-tools
+      - name: Prepare APK verification
         run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          cargo build --locked --release --bin fotok
+          chmod +x "$RUNNER_TEMP/ota-tools/fotok"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
       - name: Publish signed OTA release
@@ -221,16 +249,23 @@ jobs:
             git for-each-ref --format='%(contents)' "$GITHUB_REF" > "$RUNNER_TEMP/ota-notes"
           fi
           python3 scripts/ota-release.py publish --repo "$GITHUB_REPOSITORY" \
+            --fotok "$RUNNER_TEMP/ota-tools/fotok" \
             --channel "$channel" --tag "$tag" --sequence "$GITHUB_RUN_NUMBER" \
             --build "$build" --version "$version" --profile "$TIKTOK_VERSION" \
             --version-code "$VERSION_CODE" --apk FoTok.apk \
             --notes-file "$RUNNER_TEMP/ota-notes" \
             --output "$RUNNER_TEMP/ota-assets" --pages "$RUNNER_TEMP/pages/ota/v1"
+          cp .github/pages/index.html "$RUNNER_TEMP/pages/index.html"
+          cp .github/pages/index.html "$RUNNER_TEMP/pages/404.html"
+          test -s "$RUNNER_TEMP/pages/ota/v1/$channel.json"
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         if: steps.inventory.outputs.ready == 'true'
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/pages
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         if: steps.inventory.outputs.ready == 'true'
         id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
