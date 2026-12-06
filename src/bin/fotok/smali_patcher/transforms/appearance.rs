@@ -535,6 +535,85 @@ fn patch_double_tap_like_animation<'a>(content: &'a str, host: &str) -> Transfor
 pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> TransformResult<'_> {
     let current = crate::class_profile::tiktok_version() == "48.0.4";
     let host = smali_class_descriptor(content);
+    let (popup, window) = if current {
+        ("LX/0IDY;", "LX/0ID4;")
+    } else {
+        ("LX/0Icx;", "LX/0IbS;")
+    };
+    if host == Some(popup) {
+        let body = format!("iput-object v2, v0, {window}->LLJLL:Landroid/widget/LinearLayout;");
+        let arrow = format!("iput-object v5, v0, {window}->LLJLLIL:Landroid/widget/ImageView;");
+        let body_hook = "invoke-static {v2}, Ldev/fotok/bridge/FoTokDynamicColors;->tintInboxPopupBody(Landroid/view/View;)V";
+        let arrow_hook = "invoke-static {v5}, Ldev/fotok/bridge/FoTokDynamicColors;->tintInboxPopupArrow(Landroid/widget/ImageView;)V";
+        anyhow::ensure!(
+            content.matches(&body).count() == 1 && content.matches(&arrow).count() == 1,
+            "unexpected inbox popup view bindings"
+        );
+        if content.contains(body_hook) && content.contains(arrow_hook) {
+            return Ok((content.into(), 0));
+        }
+        anyhow::ensure!(
+            !content.contains(body_hook) && !content.contains(arrow_hook),
+            "partially patched inbox popup"
+        );
+        return Ok((
+            content
+                .replace(&body, &format!("{body}\n\n    {body_hook}"))
+                .replace(&arrow, &format!("{arrow}\n\n    {arrow_hook}"))
+                .into(),
+            2,
+        ));
+    }
+    let (entrance, bind, avatar) = if current {
+        ("LX/0MTc;", "g6", "p6")
+    } else {
+        ("LX/0JkO;", "n6", "y6")
+    };
+    if host == Some(entrance) && !content.contains("->tintInboxActivityIcon(") {
+        let pod = "Lcom/ss/android/ugc/aweme/inbox/widget/multi/InboxEntrancePod;";
+        let cell = "Lcom/ss/android/ugc/aweme/notice/repo/list/bean/InboxEntranceCell;";
+        let image = "Lcom/ss/android/ugc/aweme/base/ui/SmartAvatarImageView;";
+        let header = format!(".method public {bind}({pod})V\n    .registers 10\n");
+        if content.matches(&header).count() == 1 {
+            let patched = content.replacen(&header, &format!(
+                "{header}\n    iget-object v0, p1, {pod}->entranceCell:{cell}\n\n    invoke-virtual {{v0}}, {cell}->isActivity()Z\n\n    move-result v0\n\n    invoke-virtual {{p0}}, {entrance}->{avatar}(){image}\n\n    move-result-object v1\n\n    invoke-static {{v1, v0}}, Ldev/fotok/bridge/FoTokDynamicColors;->tintInboxActivityIcon(Landroid/widget/ImageView;Z)V\n"
+            ), 1);
+            return Ok((patched.into(), 1));
+        }
+    }
+    let comment_send = if current { "LX/0Hno;" } else { "LX/0FQy;" };
+    if host
+        == Some(
+            "Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListIMBaseVH;",
+        )
+    {
+        let badge = if current { "LX/0Epr;" } else { "LX/01fJ;" };
+        let pattern = Regex::new(&format!(
+            r"(?m)^    (invoke-virtual \{{v2, v0\}}, {}->setBadge(Background|Content)Color\(I\)V)$",
+            regex::escape(badge),
+        ))?;
+        if pattern.find_iter(content).count() == 3 && !content.contains("->resolveInboxRowBadge") {
+            let patched = pattern.replace_all(content, |caps: &regex::Captures<'_>| {
+                format!(
+                    "    invoke-static {{v1, v0}}, Ldev/fotok/bridge/FoTokAccentView;->resolveInboxRowBadge{}(Landroid/content/Context;I)I\n    move-result v0\n\n    {}",
+                    &caps[2], &caps[1],
+                )
+            });
+            return Ok((patched, 3));
+        }
+    }
+    if host == Some(comment_send) {
+        let binding = format!("iput-object v0, p0, {comment_send}->LJIIIZ:Landroid/view/View;");
+        let hook = "invoke-static {v0}, Ldev/fotok/bridge/FoTokAccentView;->applyCommentSend(Landroid/view/View;)V";
+        if content.matches(&binding).count() == 1 && !content.contains(hook) {
+            return Ok((
+                content
+                    .replace(&binding, &format!("{binding}\n\n    {hook}"))
+                    .into(),
+                1,
+            ));
+        }
+    }
     if host == Some("Lcom/ss/android/ugc/aweme/feed/assem/avatar/FeedAvatarDefaultAssem;") {
         let (style_icon, player) = if current {
             ("LX/03nz;->LJJIIZI", "LX/01dr;")

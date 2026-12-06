@@ -152,6 +152,10 @@ impl PatchPipeline {
                 dynamic_colors::patch_fotok_dynamic_colors,
             ),
             transform("remove obsolete stats hooks", remove_obsolete_stats_hooks),
+            transform(
+                "theme the DM send button",
+                messaging::patch_dm_send_button_color,
+            ),
             transform("override count getters", patch_fotok_count_getters),
             transform("format zero feed counts", patch_fotok_zero_count_labels),
             transform("add settings entry", patch_fotok_settings_list),

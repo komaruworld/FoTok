@@ -51,59 +51,16 @@
     return-void
 .end method
 
-.method public static indicatorColor(Landroid/content/res/Resources;Z)I
-    .registers 5
+.method public static indicatorColor(Landroid/content/res/Resources;)I
+    .locals 1
 
-    sget-object v0, Ldev/fotok/bridge/FoTokPaletteStyles;->current:Ldev/fotok/bridge/FoTokPaletteStyles;
+    const v0, 0x106003f
 
-    if-eqz v0, :cond_1a
-
-    iget-object v1, v0, Ldev/fotok/bridge/FoTokPaletteStyles;->style:Ljava/lang/String;
-
-    const-string v2, "neutral"
-
-    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v1
-
-    if-nez v1, :cond_18
-
-    const-string v1, "tonal_spot"
-
-    iget-object v0, v0, Ldev/fotok/bridge/FoTokPaletteStyles;->style:Ljava/lang/String;
-
-    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
 
     move-result v0
 
-    if-eqz v0, :cond_1a
-
-    :cond_18
-    const/4 v0, 0x1
-
-    goto :goto_1b
-
-    :cond_1a
-    const/4 v0, 0x0
-
-    :goto_1b
-    if-eqz p1, :cond_23
-
-    if-nez v0, :cond_23
-
-    const p1, 0x106003b
-
-    goto :goto_26
-
-    :cond_23
-    const p1, 0x106003f
-
-    :goto_26
-    invoke-static {p0, p1}, Ldev/fotok/bridge/FoTokPaletteStyles;->read(Landroid/content/res/Resources;I)I
-
-    move-result p0
-
-    return p0
+    return v0
 .end method
 
 .method private static native nativeColors(ILjava/lang/String;)[I
@@ -292,19 +249,20 @@
 
     iget-object v2, v0, Ldev/fotok/bridge/FoTokPaletteStyles;->colors:[I
 
+    if-nez v2, :has_tones
+
+    iget-object v2, v0, Ldev/fotok/bridge/FoTokPaletteStyles;->systemTones:[I
+
     if-eqz v2, :cond_19
 
+    :has_tones
     if-ltz v1, :cond_19
 
-    iget-object v2, v0, Ldev/fotok/bridge/FoTokPaletteStyles;->colors:[I
+    array-length v0, v2
 
-    array-length v2, v2
+    if-ge v1, v0, :cond_19
 
-    if-ge v1, v2, :cond_19
-
-    iget-object p0, v0, Ldev/fotok/bridge/FoTokPaletteStyles;->colors:[I
-
-    aget p0, p0, v1
+    aget p0, v2, v1
 
     return p0
 
@@ -474,6 +432,14 @@
 
     :cond_42
     iget-boolean v1, p0, Ldev/fotok/bridge/FoTokPaletteStyles;->cancelled:Z
+
+    if-nez v1, :cond_4c
+
+    sget-object v1, Ldev/fotok/bridge/FoTokPaletteStyles;->current:Ldev/fotok/bridge/FoTokPaletteStyles;
+
+    invoke-virtual {p0, v1}, Ldev/fotok/bridge/FoTokPaletteStyles;->sameColors(Ldev/fotok/bridge/FoTokPaletteStyles;)Z
+
+    move-result v1
 
     if-nez v1, :cond_4c
 

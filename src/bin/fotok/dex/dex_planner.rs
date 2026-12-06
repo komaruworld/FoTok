@@ -92,6 +92,7 @@ const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"com/ss/android/ugc/aweme/app/host/AwemeHostApplication;",
     b"com/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/v2/SessionListBaseVH;",
     b"com/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH;",
+    b"com/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListIMBaseVH;",
     b"com/ss/android/ugc/aweme/im/sdk/chatdetail/refactor/assem/ChatTextAssem;",
     b"com/ss/android/ugc/aweme/im/core/chatlist/impl/engine/ChatListEngine;",
     b"com/ss/android/ugc/aweme/inbox/v2/InboxFragmentV2;",
@@ -99,7 +100,11 @@ const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"com/ss/android/ugc/aweme/feed/assem/tikbot/TakoTriggerRoof;",
     b"com/ss/android/ugc/aweme/feed/assem/digg/VideoDiggAssem;",
     b"com/ss/android/ugc/aweme/feed/assem/avatar/FeedAvatarDefaultAssem;",
+    b"LX/0IDY;",
+    b"LX/0Icx;",
     b"setCountDotText",
+    b"LX/0Hno;",
+    b"LX/0FQy;",
     b"com/ss/android/ugc/aweme/feed/assem/digg/VideoDiggVM;",
     b"com/ss/android/ugc/aweme/feed/favorite/VideoFavoriteVM;",
     b"com/ss/android/ugc/aweme/api/brand/likeeffect/LikeEffectServiceImpl;",
@@ -130,6 +135,8 @@ const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"LX/0xyo;",
     IM_MESSAGE_CLASS_MARKER,
     DM_STICKER_RENDERER_MARKER,
+    b"com/ss/android/ugc/aweme/inbox/widget/multi/InboxEntrancePod;",
+    b"com/ss/android/ugc/aweme/im/chatroom/input/components/sendbtn/SendButtonAssemV2;",
 ];
 
 #[derive(Debug)]

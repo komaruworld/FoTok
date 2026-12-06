@@ -43,20 +43,18 @@ public final class FoTokPaletteStyles implements Runnable {
   public static int read(Resources resources, int resourceId) {
     FoTokPaletteStyles palette = current;
     int index = resourceId - FIRST_TONE;
-    if (palette != null && palette.colors != null && index >= 0 && index < palette.colors.length) {
-      return palette.colors[index];
+    if (palette != null && index >= 0) {
+      int[] tones = palette.colors != null ? palette.colors : palette.systemTones;
+      if (tones != null && index < tones.length) {
+        return tones[index];
+      }
     }
     return resources.getColor(resourceId, null);
   }
 
-  /** Feed indicator fills share space with white glyphs and small white counts on video. */
-  public static int indicatorColor(Resources resources, boolean dark) {
-    FoTokPaletteStyles palette = current;
-    boolean muted = palette != null
-        && ("neutral".equals(palette.style) || "tonal_spot".equals(palette.style));
-    int tone = dark && !muted ? android.R.color.system_accent1_200
-        : android.R.color.system_accent1_600;
-    return read(resources, tone);
+  /** Matches UIShapePrimary, including components that draw fixed white glyphs. */
+  public static int indicatorColor(Resources resources) {
+    return read(resources, android.R.color.system_accent1_600);
   }
 
   boolean sameColors(FoTokPaletteStyles other) {
@@ -97,7 +95,7 @@ public final class FoTokPaletteStyles implements Runnable {
           throw new IOException("Missing tonal palette for " + style);
         }
       }
-      if (!cancelled) {
+      if (!cancelled && !sameColors(current)) {
         provider = prepareProvider();
       }
     } catch (IOException | RuntimeException | UnsatisfiedLinkError error) {

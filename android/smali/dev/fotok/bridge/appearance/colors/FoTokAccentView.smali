@@ -163,6 +163,31 @@
     return-void
 .end method
 
+.method public static applyCommentSend(Landroid/view/View;)V
+    .registers 2
+
+    instance-of v0, p0, Landroid/widget/ImageView;
+
+    if-eqz v0, :cond_13
+
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+
+    if-eqz v0, :cond_13
+
+    invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
+
+    move-result v0
+
+    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokAccentView;->applyBrandLayer(Landroid/view/View;I)V
+
+    :cond_13
+    return-void
+.end method
+
 .method public static applyCompactCommentLikeChild(Ljava/lang/Object;Ljava/lang/Boolean;)V
     .registers 2
 
@@ -221,38 +246,38 @@
 
     invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    move-result v0
+    move-result p1
 
-    if-eqz v0, :done
+    if-eqz p1, :cond_1d
 
-    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    sget-object p1, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
 
-    if-eqz v0, :done
+    if-eqz p1, :cond_1d
 
-    invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
+    invoke-virtual {p0}, Landroid/widget/ImageView;->getContext()Landroid/content/Context;
 
-    move-result-object v0
+    move-result-object p1
 
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
+    invoke-static {p1}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
 
-    move-result v0
+    move-result p1
 
-    if-eqz v0, :done
+    if-eqz p1, :cond_1d
 
-    invoke-static {v0}, Landroid/content/res/ColorStateList;->valueOf(I)Landroid/content/res/ColorStateList;
+    invoke-static {p1}, Landroid/content/res/ColorStateList;->valueOf(I)Landroid/content/res/ColorStateList;
 
-    move-result-object v0
+    move-result-object p1
 
-    invoke-virtual {p0, v0}, Landroid/widget/ImageView;->setImageTintList(Landroid/content/res/ColorStateList;)V
+    invoke-virtual {p0, p1}, Landroid/widget/ImageView;->setImageTintList(Landroid/content/res/ColorStateList;)V
 
-    :done
+    :cond_1d
     return-void
 .end method
 
 .method public static applyInboxBadge(Landroid/widget/TextView;Ljava/lang/String;)V
-    .registers 3
+    .registers 4
 
-    if-eqz p0, :cond_19
+    if-eqz p0, :cond_3f
 
     const-string v0, "NOTIFICATION"
 
@@ -260,23 +285,71 @@
 
     move-result p1
 
-    if-eqz p1, :cond_19
+    if-eqz p1, :cond_3f
 
-    const-string p1, "fotok.accent.inbox"
+    sget-object p1, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
 
-    invoke-static {p0, p1}, Ldev/fotok/bridge/FoTokAccentView;->optionalColor(Landroid/view/View;Ljava/lang/String;)I
+    if-eqz p1, :cond_10
+
+    const/4 p1, 0x1
+
+    goto :goto_11
+
+    :cond_10
+    const/4 p1, 0x0
+
+    :goto_11
+    if-eqz p1, :cond_1c
+
+    invoke-virtual {p0}, Landroid/widget/TextView;->getContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
+
+    move-result v0
+
+    goto :goto_22
+
+    :cond_1c
+    const-string v0, "fotok.accent.inbox"
+
+    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokAccentView;->optionalColor(Landroid/view/View;Ljava/lang/String;)I
+
+    move-result v0
+
+    :goto_22
+    if-eqz v0, :cond_3f
+
+    invoke-static {v0}, Landroid/content/res/ColorStateList;->valueOf(I)Landroid/content/res/ColorStateList;
+
+    move-result-object v1
+
+    invoke-virtual {p0, v1}, Landroid/widget/TextView;->setBackgroundTintList(Landroid/content/res/ColorStateList;)V
+
+    if-eqz p1, :cond_3f
+
+    invoke-static {v0}, Landroid/graphics/Color;->luminance(I)F
 
     move-result p1
 
-    if-eqz p1, :cond_19
+    const v0, 0x3e374bc7    # 0.179f
 
-    invoke-static {p1}, Landroid/content/res/ColorStateList;->valueOf(I)Landroid/content/res/ColorStateList;
+    cmpl-float p1, p1, v0
 
-    move-result-object p1
+    if-lez p1, :cond_3b
 
-    invoke-virtual {p0, p1}, Landroid/widget/TextView;->setBackgroundTintList(Landroid/content/res/ColorStateList;)V
+    const/high16 p1, -0x1000000
 
-    :cond_19
+    goto :goto_3c
+
+    :cond_3b
+    const/4 p1, -0x1
+
+    :goto_3c
+    invoke-virtual {p0, p1}, Landroid/widget/TextView;->setTextColor(I)V
+
+    :cond_3f
     return-void
 .end method
 
@@ -594,4 +667,64 @@
 
     :goto_17
     return v1
+.end method
+
+.method public static resolveInboxRowBadgeBackground(Landroid/content/Context;I)I
+    .registers 3
+
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+
+    if-nez v0, :cond_5
+
+    return p1
+
+    :cond_5
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->elementColor(Landroid/content/Context;)I
+
+    move-result p0
+
+    if-nez p0, :cond_c
+
+    goto :goto_d
+
+    :cond_c
+    move p1, p0
+
+    :goto_d
+    return p1
+.end method
+
+.method public static resolveInboxRowBadgeContent(Landroid/content/Context;I)I
+    .registers 3
+
+    const/4 v0, 0x0
+
+    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokAccentView;->resolveInboxRowBadgeBackground(Landroid/content/Context;I)I
+
+    move-result p0
+
+    if-nez p0, :cond_8
+
+    goto :goto_17
+
+    :cond_8
+    invoke-static {p0}, Landroid/graphics/Color;->luminance(I)F
+
+    move-result p0
+
+    const p1, 0x3e374bc7    # 0.179f
+
+    cmpl-float p0, p0, p1
+
+    if-lez p0, :cond_16
+
+    const/high16 p1, -0x1000000
+
+    goto :goto_17
+
+    :cond_16
+    const/4 p1, -0x1
+
+    :goto_17
+    return p1
 .end method

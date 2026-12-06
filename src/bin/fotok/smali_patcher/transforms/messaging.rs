@@ -7,6 +7,30 @@ const RECALL_ROW_CLASS: &str =
 const RECALL_BIND_MARKER: &str = "# FOTOK_DELETED_MESSAGES_BIND";
 const MEDIA_INFO_CAPTURE_MARKER: &str = "# FOTOK_MESSAGE_MEDIA_INFO_CAPTURE";
 
+pub(super) fn patch_dm_send_button_color(content: &str) -> TransformResult<'_> {
+    const CLASS: &str =
+        "Lcom/ss/android/ugc/aweme/im/chatroom/input/components/sendbtn/SendButtonAssemV2;";
+    const BACKGROUND: &str = "    invoke-virtual {v4, v0}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V";
+    const HOOK: &str = "    invoke-static {v0}, Ldev/fotok/bridge/FoTokDynamicColors;->tintDmSendBackground(Landroid/graphics/drawable/Drawable;)V";
+    if content
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().last())
+        != Some(CLASS)
+        || content.contains(HOOK)
+        || content.matches(BACKGROUND).count() != 1
+    {
+        return Ok((content.into(), 0));
+    }
+
+    Ok((
+        content
+            .replacen(BACKGROUND, &format!("{HOOK}\n\n{BACKGROUND}"), 1)
+            .into(),
+        1,
+    ))
+}
+
 pub(in crate::smali_patcher) fn patch_fotok_message_json_capture(
     content: &str,
 ) -> TransformResult<'_> {

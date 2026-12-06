@@ -5,12 +5,17 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.format.Formatter;
-import android.widget.Button;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -25,6 +30,7 @@ public final class FoTokUpdatesActivity extends Activity {
   private static WeakReference<FoTokUpdatesActivity> foreground = new WeakReference<>(null);
   private LinearLayout content;
   private LinearLayout result;
+  private boolean dark;
   private FoTokOtaClient.Update update;
   private Future<?> work;
   private int generation;
@@ -34,14 +40,30 @@ public final class FoTokUpdatesActivity extends Activity {
   protected void onCreate(Bundle state) {
     super.onCreate(state);
     setTitle(t("Обновления FoTok"));
+    dark = FoTokUi.isDarkMode(this);
+    Window window = getWindow();
+    window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+    int background = FoTokUi.getBgColor(dark);
+    window.setStatusBarColor(background);
+    window.setNavigationBarColor(background);
+    View decor = window.getDecorView();
+    int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+    decor.setSystemUiVisibility((decor.getSystemUiVisibility() & ~flags) | (dark ? 0 : flags));
+    LinearLayout page = column();
+    page.setBackgroundColor(background);
+    LinearLayout toolbar = (LinearLayout) FoTokUi.toolbar(this, dark);
+    LinearLayout toolbarRow = (LinearLayout) toolbar.getChildAt(0);
+    toolbarRow.getChildAt(0).setContentDescription(t("Назад"));
+    ((TextView) toolbarRow.getChildAt(1)).setText(getTitle());
+    page.addView(toolbar);
     ScrollView scroll = new ScrollView(this);
     scroll.setFillViewport(true);
-    content = new LinearLayout(this);
-    content.setOrientation(LinearLayout.VERTICAL);
-    int padding = Math.round(getResources().getDisplayMetrics().density * 20);
+    content = column();
+    int padding = FoTokUi.dp(this, 16);
     content.setPadding(padding, padding, padding, padding);
     scroll.addView(content);
-    setContentView(scroll);
+    page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+    setContentView(page);
     FoTokUpdates.start(this);
     buildScreen();
     check();
@@ -97,52 +119,95 @@ public final class FoTokUpdatesActivity extends Activity {
     return FoTokUpdates.text(this, source);
   }
 
-  private void label(LinearLayout parent, String text, int size) {
-    TextView view = new TextView(this);
-    view.setText(text);
-    view.setTextSize(size);
-    view.setPadding(0, 8, 0, 8);
+  private LinearLayout column() {
+    LinearLayout view = new LinearLayout(this);
+    view.setOrientation(LinearLayout.VERTICAL);
+    return view;
+  }
+
+  private LinearLayout card(LinearLayout parent) {
+    LinearLayout view = column();
+    FoTokUi.styleCard(this, view, dark);
+    parent.addView(view);
+    return view;
+  }
+
+  private void separate(LinearLayout parent) {
+    if (parent.getChildCount() != 0) {
+      parent.addView(FoTokUi.divider(this, dark));
+    }
+  }
+
+  private void label(LinearLayout parent, String text, int size, boolean primary) {
+    int color = primary ? FoTokUi.getTextPrimaryColor(dark) : FoTokUi.getTextSecondaryColor(dark);
+    TextView view = FoTokUi.text(this, text, size, color, primary ? 1 : 0);
+    int inset = FoTokUi.dp(this, 16);
+    int vertical = FoTokUi.dp(this, 10);
+    view.setPadding(inset, vertical, inset, vertical);
     parent.addView(view);
   }
 
   private void action(LinearLayout parent, String source, Runnable invoke) {
-    Button button = new Button(this);
-    button.setText(t(source));
-    button.setAllCaps(false);
-    button.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-    button.setOnClickListener(view -> invoke.run());
-    parent.addView(button);
+    action(parent, source, null, invoke);
+  }
+
+  private void action(LinearLayout parent, String source, String subtitle, Runnable invoke) {
+    separate(parent);
+    parent.addView(FoTokUi.actionRow(this, t(source), subtitle, view -> invoke.run(), dark));
+  }
+
+  private int accent() {
+    int custom = FoTokAccent.resolveInterface(this);
+    return custom == 0 ? FoTokUi.getAccentColor(dark) : custom;
+  }
+
+  private void showUnmetered(LinearLayout parent) {
+    separate(parent);
+    LinearLayout row = new LinearLayout(this);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    FoTokUi.styleInteractiveRow(this, row);
+    int inset = FoTokUi.dp(this, 16);
+    int vertical = FoTokUi.dp(this, 12);
+    row.setPadding(inset, vertical, inset, vertical);
+    TextView title = FoTokUi.text(this, t("Только по безлимитной сети"), 16,
+        FoTokUi.getTextPrimaryColor(dark), 1);
+    row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+    Switch unmetered = new Switch(this);
+    unmetered.setContentDescription(title.getText());
+    row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    unmetered.setThumbTintList(new ColorStateList(
+        new int[][] {{android.R.attr.state_checked}, {}},
+        new int[] {accent(), FoTokUi.getTextSecondaryColor(dark)}));
+    unmetered.setChecked(FoTokUpdates.unmeteredOnly(this));
+    unmetered.setOnCheckedChangeListener((button, checked) -> {
+      FoTokUpdates.preferences(this).edit().putBoolean("unmetered", checked).apply();
+      FoTokUpdates.changePreferences(this);
+    });
+    row.setOnClickListener(view -> unmetered.toggle());
+    row.addView(unmetered);
+    parent.addView(row);
   }
 
   private void buildScreen() {
     content.removeAllViews();
-    label(content, t("Обновления FoTok"), 25);
     String channel = FoTokUpdates.channel(this);
     String mode = FoTokUpdates.mode(this);
-    action(content, "Назад", this::finish);
-    label(content, t("Канал обновлений"), 14);
-    action(content, FoTokUpdates.BETA.equals(channel) ? "Beta" : "Релиз", () -> choose(
+    LinearLayout settings = card(content);
+    action(settings, "Канал обновлений", t(FoTokUpdates.BETA.equals(channel) ? "Beta" : "Релиз"), () -> choose(
         "Канал обновлений", "channel", new String[]{"Релиз", "Beta"},
         new String[]{FoTokUpdates.STABLE, FoTokUpdates.BETA}, channel));
-    label(content, t("Действие при новой версии"), 14);
-    action(content, modeTitle(mode), () -> choose("Действие при новой версии", "mode",
+    action(settings, "Действие при новой версии", t(modeTitle(mode)), () -> choose("Действие при новой версии", "mode",
         new String[]{"Уведомлять", "Обновлять автоматически", "Проверять вручную"},
         new String[]{FoTokUpdates.NOTIFY, FoTokUpdates.AUTO, FoTokUpdates.MANUAL}, mode));
     if (FoTokUpdates.AUTO.equals(mode)) {
-      Switch unmetered = new Switch(this);
-      unmetered.setText(t("Только по безлимитной сети"));
-      unmetered.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
-      unmetered.setChecked(FoTokUpdates.unmeteredOnly(this));
-      unmetered.setOnCheckedChangeListener((button, checked) -> {
-        FoTokUpdates.preferences(this).edit().putBoolean("unmetered", checked).apply();
-        FoTokUpdates.changePreferences(this);
-      });
-      content.addView(unmetered);
-      label(content, t("FoTok скачает небольшое обновление и установит его в фоне, если Android позволит."), 14);
+      showUnmetered(settings);
+      label(settings,
+          t("FoTok скачает небольшое обновление и установит его в фоне, если Android позволит."),
+          13, false);
     }
     if (Build.VERSION.SDK_INT >= 33 && !FoTokUpdates.MANUAL.equals(mode)
         && !FoTokUpdates.mayNotify(this)) {
-      action(content, "Включить уведомления", () -> {
+      action(settings, "Включить уведомления", () -> {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             == android.content.pm.PackageManager.PERMISSION_GRANTED) {
           startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -152,10 +217,9 @@ public final class FoTokUpdatesActivity extends Activity {
         }
       });
     }
-    action(content, "Проверить сейчас", this::check);
-    result = new LinearLayout(this);
-    result.setOrientation(LinearLayout.VERTICAL);
-    content.addView(result);
+    action(settings, "Проверить сейчас", this::check);
+    FoTokUi.addGap(this, content, 16);
+    result = card(content);
     render(null);
   }
 
@@ -182,7 +246,7 @@ public final class FoTokUpdatesActivity extends Activity {
         selected = i;
       }
     }
-    new AlertDialog.Builder(this).setTitle(t(title)).setSingleChoiceItems(names, selected,
+    showDialog(dialogBuilder().setTitle(t(title)).setSingleChoiceItems(names, selected,
         (dialog, index) -> {
           dialog.dismiss();
           if (!current.equals(values[index])) {
@@ -191,15 +255,38 @@ public final class FoTokUpdatesActivity extends Activity {
             buildScreen();
             check();
           }
-        }).setNegativeButton(t("Отмена"), null).show();
+        }).setNegativeButton(t("Отмена"), null));
+  }
+
+  private AlertDialog.Builder dialogBuilder() {
+    return new AlertDialog.Builder(this, dark
+        ? android.R.style.Theme_Material_Dialog_Alert
+        : android.R.style.Theme_Material_Light_Dialog_Alert);
+  }
+
+  private void showDialog(AlertDialog.Builder builder) {
+    AlertDialog dialog = builder.create();
+    dialog.show();
+    int inset = FoTokUi.dp(this, 12);
+    dialog.getWindow().setBackgroundDrawable(
+        new InsetDrawable(FoTokUi.cardBackground(this, dark), inset));
+    int color = accent();
+    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(color);
+    if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null) {
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(color);
+    }
   }
 
   private void busy(String source, boolean cancelable) {
     result.removeAllViews();
-    label(result, t(source), 17);
+    label(result, t(source), 16, true);
     ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
     progress.setIndeterminate(true);
-    result.addView(progress);
+    progress.setIndeterminateTintList(ColorStateList.valueOf(accent()));
+    LinearLayout.LayoutParams progressLayout = new LinearLayout.LayoutParams(-1, -2);
+    int inset = FoTokUi.dp(this, 16);
+    progressLayout.setMargins(inset, 0, inset, inset);
+    result.addView(progress, progressLayout);
     if (cancelable) {
       action(result, "Отмена", () -> {
         cancelWork();
@@ -264,18 +351,18 @@ public final class FoTokUpdatesActivity extends Activity {
   private void render(String status) {
     result.removeAllViews();
     if (status != null) {
-      label(result, t(status), 17);
+      label(result, t(status), 16, true);
     }
     if (update == null) {
       return;
     }
-    label(result, "FoTok " + update.version, 21);
+    label(result, "FoTok " + update.version, 18, true);
     if (!update.notes.isEmpty()) {
-      label(result, update.notes, 15);
+      label(result, update.notes, 14, false);
     }
     FoTokOtaClient.Update current = update;
     if (FoTokUpdates.skipped(this, current)) {
-      label(result, t("Версия пропущена"), 15);
+      label(result, t("Версия пропущена"), 13, false);
       action(result, "Вернуть обновление", () -> {
         FoTokUpdates.unskip(this, current);
         render(null);
@@ -288,7 +375,7 @@ public final class FoTokUpdatesActivity extends Activity {
     } else {
       String size = Formatter.formatFileSize(this, current.downloadBytes);
       String method = current.usesFullDownload ? t("Полный APK") : t("Дельта");
-      label(result, method + " · " + size, 15);
+      label(result, method + " · " + size, 13, false);
       action(result, "Скачать", () -> {
         if (current.usesFullDownload) {
           confirmFull(current);
@@ -304,10 +391,10 @@ public final class FoTokUpdatesActivity extends Activity {
   }
 
   private void confirmFull(FoTokOtaClient.Update release) {
-    new AlertDialog.Builder(this).setTitle(t("Скачать полный APK?"))
+    showDialog(dialogBuilder().setTitle(t("Скачать полный APK?"))
         .setMessage(Formatter.formatFileSize(this, release.fullDownloadBytes))
         .setPositiveButton(t("Скачать"), (dialog, which) -> download(release, true))
-        .setNegativeButton(t("Отмена"), null).show();
+        .setNegativeButton(t("Отмена"), null));
   }
 
   private void download(FoTokOtaClient.Update current, boolean allowFull) {

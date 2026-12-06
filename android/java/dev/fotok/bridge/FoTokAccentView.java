@@ -66,6 +66,12 @@ public final class FoTokAccentView {
         }
     }
 
+    public static void applyCommentSend(View view) {
+        if (view instanceof ImageView && FoTokDynamicColors.resources != null) {
+            applyBrandLayer(view, FoTokAccent.elementColor(view.getContext()));
+        }
+    }
+
     public static void applyFriendsDot(ImageView dot, String tab) {
         if ("FRIENDS_TAB".equals(tab) && FoTokDynamicColors.resources != null) {
             int color = FoTokAccent.elementColor(dot.getContext());
@@ -77,11 +83,29 @@ public final class FoTokAccentView {
 
     public static void applyInboxBadge(TextView badge, String tab) {
         if (badge != null && "NOTIFICATION".equals(tab)) {
-            int color = optionalColor(badge, "fotok.accent.inbox");
+            boolean wallpaper = FoTokDynamicColors.resources != null;
+            int color = wallpaper ? FoTokAccent.elementColor(badge.getContext())
+                    : optionalColor(badge, "fotok.accent.inbox");
             if (color != 0) {
                 badge.setBackgroundTintList(ColorStateList.valueOf(color));
+                if (wallpaper) {
+                    badge.setTextColor(Color.luminance(color) > 0.179f ? Color.BLACK : Color.WHITE);
+                }
             }
         }
+    }
+
+    public static int resolveInboxRowBadgeBackground(Context context, int stock) {
+        if (FoTokDynamicColors.resources == null) {
+            return stock;
+        }
+        int primary = FoTokAccent.elementColor(context);
+        return primary == 0 ? stock : primary;
+    }
+
+    public static int resolveInboxRowBadgeContent(Context context, int stock) {
+        int primary = resolveInboxRowBadgeBackground(context, 0);
+        return primary == 0 ? stock : (Color.luminance(primary) > 0.179f ? Color.BLACK : Color.WHITE);
     }
 
     private static int optionalColor(View view, String key) {

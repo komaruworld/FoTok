@@ -512,6 +512,68 @@ fn double_tap_colors_stock_drawables_and_theme_tints() {
 }
 
 #[test]
+fn inbox_colors_patch_only_the_expected_bindings() {
+    let current = crate::class_profile::tiktok_version() == "48.0.4";
+    let (badge, entrance, bind, avatar, popup, window) = if current {
+        ("LX/0Epr;", "LX/0MTc;", "g6", "p6", "LX/0IDY;", "LX/0ID4;")
+    } else {
+        ("LX/01fJ;", "LX/0JkO;", "n6", "y6", "LX/0Icx;", "LX/0IbS;")
+    };
+    let badge_background =
+        format!("invoke-virtual {{v2, v0}}, {badge}->setBadgeBackgroundColor(I)V");
+    let badge_content = format!("invoke-virtual {{v2, v0}}, {badge}->setBadgeContentColor(I)V");
+    let badge_source = format!(
+        ".class public Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListIMBaseVH;\n    {badge_background}\n    {badge_content}\n    {badge_background}\n"
+    );
+    let (patched, count) = patch_fotok_badge_colors(&badge_source).unwrap();
+    assert_eq!(count, 3);
+    assert_eq!(
+        patched.matches("->resolveInboxRowBadgeBackground(").count(),
+        2
+    );
+    assert_eq!(patched.matches("->resolveInboxRowBadgeContent(").count(), 1);
+    assert_eq!(patched.matches(&badge_background).count(), 2);
+    assert_eq!(patched.matches(&badge_content).count(), 1);
+    assert_eq!(
+        patch_fotok_badge_colors(&patched).unwrap(),
+        (patched.clone(), 0)
+    );
+
+    let entrance_source = format!(
+        ".class public {entrance}\n.method public {bind}(Lcom/ss/android/ugc/aweme/inbox/widget/multi/InboxEntrancePod;)V\n    .registers 10\n    return-void\n.end method\n"
+    );
+    let (patched, count) = patch_fotok_badge_colors(&entrance_source).unwrap();
+    assert_eq!(count, 1);
+    assert!(patched.contains("->isActivity()Z"));
+    assert!(patched.contains(&format!("invoke-virtual {{p0}}, {entrance}->{avatar}()")));
+    assert!(patched.contains("->tintInboxActivityIcon(Landroid/widget/ImageView;Z)V"));
+    assert_eq!(
+        patch_fotok_badge_colors(&patched).unwrap(),
+        (patched.clone(), 0)
+    );
+
+    let body = format!("iput-object v2, v0, {window}->LLJLL:Landroid/widget/LinearLayout;");
+    let arrow = format!("iput-object v5, v0, {window}->LLJLLIL:Landroid/widget/ImageView;");
+    let popup_source = format!(".class public {popup}\n    {body}\n    {arrow}\n");
+    let (patched, count) = patch_fotok_badge_colors(&popup_source).unwrap();
+    assert_eq!(count, 2);
+    assert!(patched.contains(&format!("{body}\n\n    invoke-static {{v2}},")));
+    assert!(patched.contains("->tintInboxPopupBody(Landroid/view/View;)V"));
+    assert!(patched.contains(&format!("{arrow}\n\n    invoke-static {{v5}},")));
+    assert!(patched.contains("->tintInboxPopupArrow(Landroid/widget/ImageView;)V"));
+    assert_eq!(
+        patch_fotok_badge_colors(&patched).unwrap(),
+        (patched.clone(), 0)
+    );
+
+    let unrelated = popup_source.replace(popup, "LX/Other;");
+    assert_eq!(
+        patch_fotok_badge_colors(&unrelated).unwrap(),
+        (unrelated.as_str().into(), 0)
+    );
+}
+
+#[test]
 fn inbox_badge_uses_tab_identity_and_leaves_other_factories_alone() {
     let source = ".class public LX/067i;\n.super LX/067h;\n.method public final LJJIL()Landroid/widget/TextView;\n    .registers 7\n    invoke-virtual {v4, v0}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V\n    return-object v4\n.end method\n";
     let (patched, count) = patch_fotok_badge_colors(source).unwrap();
