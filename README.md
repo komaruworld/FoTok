@@ -29,3 +29,5 @@ With FoTok, I was the first developer of an open-source TikTok mod to make all h
 - Filter ads and livestreams out of your feed and hide comments by keyword.
 - Play videos in the background, lock playback at 2x, or watch at 3x speed.
 - Save up to 50,000 videos to watch offline.
+
+[FoTok on Telegram](https://t.me/FoTok_vf)
