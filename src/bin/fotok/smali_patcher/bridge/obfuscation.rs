@@ -34,6 +34,7 @@ const EXTERNAL_METHOD_SOURCES: &[&str] = &[
     include_str!("../transforms/resource_safety.rs"),
     include_str!("../transforms/rss.rs"),
     include_str!("../transforms/settings.rs"),
+    include_str!("../transforms/share_links.rs"),
     include_str!("../transforms/startup.rs"),
     include_str!("../transforms/sticker_download.rs"),
     include_str!("../transforms/stickers.rs"),

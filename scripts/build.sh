@@ -1656,6 +1656,8 @@ needs_patching_dex() {
   )
 
   local -a external_link_markers=(
+    "ShareExtService;"
+    "Lcom/ss/android/ugc/aweme/share/improve/pkg/UserSharePackage;"
     "Context_startActivity_1"
     "external_website_security_pop_up_window_show"
     "SparkContextContainerId"

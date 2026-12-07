@@ -223,6 +223,8 @@
     "language.russian": "俄语",
     "language.russian_pre_reform": "俄语（改革前拼写）",
     "language.setting_title": "语言",
+    "links.clean_share.title": "无追踪链接",
+    "links.clean_share.description": "复制或分享 TikTok 直达链接时移除广告追踪参数",
     "links.external.description": "使用系统浏览器打开个人资料和故事链接",
     "links.external.title": "直接打开外部链接",
     "logs.app.description": "最近 300 行 TikTok + FoTok 日志",

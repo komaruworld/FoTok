@@ -30,6 +30,7 @@ pub(super) fn uses_legacy(name: &str) -> bool {
         && !matches!(
             name,
             "install privacy guards"
+                | "use direct share links"
                 | "show all chat bubbles"
                 | "filter notification likes"
                 | "add sticker download action"

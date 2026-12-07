@@ -223,6 +223,8 @@
     "language.russian": "Русский",
     "language.russian_pre_reform": "Русский (дореформенная орфография)",
     "language.setting_title": "Язык",
+    "links.clean_share.title": "Ссылки без трекинга",
+    "links.clean_share.description": "Копировать и отправлять прямые ссылки TikTok без рекламных трекеров",
     "links.external.description": "Ссылки профилей и историй — в системном браузере",
     "links.external.title": "Открывать внешние ссылки напрямую",
     "logs.app.description": "Последние 300 строк TikTok + FoTok",

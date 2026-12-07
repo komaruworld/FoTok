@@ -26,6 +26,7 @@ mod resource_safety;
 mod rss;
 mod screen_capture;
 mod settings;
+mod share_links;
 mod startup;
 mod sticker_download;
 mod stickers;
@@ -180,6 +181,7 @@ impl PatchPipeline {
             ),
             transform("remember playback speed", patch_fotok_playback_speed),
             transform("open external links directly", patch_fotok_external_links),
+            transform("use direct share links", share_links::patch),
             transform("extend offline limits", patch_fotok_offline_limits),
             transform(
                 "disable save-local watermarks",

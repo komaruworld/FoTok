@@ -1274,6 +1274,10 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ("FoTokAbOverrides.smali", FOTOK_AB_OVERRIDES_SMALI),
     ("FoTokPlayback.smali", FOTOK_PLAYBACK_SMALI),
     ("FoTokExternalBrowser.smali", FOTOK_EXTERNAL_BROWSER_SMALI),
+    (
+        "FoTokShareLinks.smali",
+        include_str!("../../../../../android/smali/dev/fotok/bridge/privacy/FoTokShareLinks.smali"),
+    ),
     ("FoTokAbCustomClick.smali", FOTOK_AB_CUSTOM_CLICK_SMALI),
     (
         "FoTokAbCustomSaveClick.smali",

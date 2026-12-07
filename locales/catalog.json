@@ -276,6 +276,8 @@
     "playback.hold_2x.title",
     "playback.speed_3x.description",
     "links.external.title",
+    "links.clean_share.title",
+    "links.clean_share.description",
     "display.system_brightness.title",
     "display.system_brightness.description",
     "links.external.description",

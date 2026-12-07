@@ -503,6 +503,15 @@
 
     invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
 
+    const-string v2, "Ссылки без трекинга"
+    const-string v3, "Копировать и отправлять прямые ссылки TikTok без рекламных трекеров"
+    const-string v4, "fotok.links.clean_share"
+    const/4 v5, 0x0
+    invoke-static/range {v1 .. v6}, Ldev/fotok/bridge/FoTokUi;->toggleRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Landroid/view/View;
+    move-result-object v10
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
+
     const-string v2, "Использовать системную яркость"
     const-string v3, "Сохранять яркость экрана при открытии камеры, видео и LIVE"
     const-string v4, "fotok.display.system_brightness"

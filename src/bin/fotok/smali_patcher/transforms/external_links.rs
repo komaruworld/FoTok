@@ -227,7 +227,7 @@ fn ensure_v0_local(method: &str, parameter_registers: usize, description: &str) 
     Ok(())
 }
 
-fn method_entry_offset(method: &str, description: &str) -> Result<usize> {
+pub(super) fn method_entry_offset(method: &str, description: &str) -> Result<usize> {
     let directive_pattern = Regex::new(r"(?m)^[ \t]*\.(?:registers|locals)[ \t]+\d+[ \t]*\r?$")?;
     let Some(directive) = directive_pattern.find(method) else {
         bail!("{description} has no register directive");

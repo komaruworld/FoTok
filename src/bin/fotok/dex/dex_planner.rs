@@ -37,6 +37,8 @@ const SCREEN_CAPTURE_CLEAR_MODE_MARKER: &[u8] = b"[onDisplayAdded]";
 const LONG_PRESS_SPEED_ENABLE_MARKER: &[u8] = b"long_press_speed_up_enable";
 const LONG_PRESS_SPEED_LOCK_MARKER: &[u8] = b"long_press_speed_up_lock";
 const EXTERNAL_LINK_MARKERS: &[&[u8]] = &[
+    b"ShareExtService;",
+    b"Lcom/ss/android/ugc/aweme/share/improve/pkg/UserSharePackage;",
     b"Context_startActivity_1",
     b"external_website_security_pop_up_window_show",
     b"SparkContextContainerId",

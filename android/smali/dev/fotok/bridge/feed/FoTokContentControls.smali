@@ -147,7 +147,7 @@
     return v0
 .end method
 
-.method private static isEnabled(Ljava/lang/String;)Z
+.method public static isEnabled(Ljava/lang/String;)Z
     .registers 4
 
     const/4 v0, 0x0
