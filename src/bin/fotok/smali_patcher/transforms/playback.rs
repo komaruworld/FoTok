@@ -29,6 +29,38 @@ const RESTORE_SPEED_MARKER: &str = "# FOTOK_RESTORE_PLAYBACK_SPEED";
 const SPEED_STATE_SOURCE: &str = "\"swipe_up_lock_persist\"";
 const AWEME_DESCRIPTOR: &str = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;";
 
+pub(in crate::smali_patcher) fn patch_clear_display_lock(content: &str) -> TransformResult<'_> {
+    // Both supported versions use this field for setSupportSwipeKeepImmersive.
+    // The panel and its swipe listeners read it directly, bypassing the getter.
+    const FIELD: &str =
+        "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;->LLJJL:Z";
+    const HOOK: &str = "Ldev/fotok/bridge/FoTokPlayback;->keepClearDisplayOnSwipe(Z)Z";
+    if !content.contains(FIELD) {
+        return Ok((content.into(), 0));
+    }
+
+    let read = Regex::new(&format!(
+        r"(?m)^[ \t]*iget-boolean[ \t]+([vp]\d+),[ \t]*[vp]\d+,[ \t]*{}[ \t]*\r?$",
+        regex::escape(FIELD)
+    ))?;
+    let count = read.find_iter(content).count();
+    let existing = content.matches(HOOK).count();
+    if existing == count {
+        return Ok((content.into(), 0));
+    }
+    if existing != 0 {
+        bail!("incomplete clear display lock patch: {existing} hooks for {count} reads");
+    }
+    let patched = read.replace_all(content, |captures: &Captures<'_>| {
+        let register = &captures[1];
+        format!(
+            "{}\n\n    invoke-static {{{register}}}, {HOOK}\n\n    move-result {register}",
+            &captures[0]
+        )
+    });
+    Ok((patched, count))
+}
+
 pub(in crate::smali_patcher) fn patch_fotok_playback_speed(content: &str) -> TransformResult<'_> {
     let descriptor = super::smali_class_descriptor(content);
     if descriptor == Some(classes().feed_panel.as_str()) {

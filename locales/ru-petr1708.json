@@ -251,6 +251,8 @@
     "notifications.video_likes.title": "Скрыть извѣщенія объ одобреніяхъ видео",
     "playback.background.description": "Не прерывать проигрываніе внѣ TikTok",
     "playback.background.title": "Фоновое проигрываніе*",
+    "playback.clear_display_lock.description": "Сохранять чистый экранъ при перелистываніи видео",
+    "playback.clear_display_lock.title": "Закрѣпленіе чистаго экрана",
     "playback.hold_2x.description": "Удерживайте видео, сдвиньте книзу и отпустите",
     "playback.hold_2x.title": "Закрѣпленіе 2× удержаніемъ",
     "playback.speed_3x.ascii_title": "Скорость видео 3x*",

@@ -113,6 +113,21 @@
     return v0
 .end method
 
+.method public static keepClearDisplayOnSwipe(Z)Z
+    .registers 2
+
+    if-nez p0, :done
+
+    const-string v0, "fotok.playback.clear_display_lock"
+
+    invoke-static {v0, p0}, Ldev/fotok/bridge/FoTokPlayback;->featureEnabled(Ljava/lang/String;Z)Z
+
+    move-result p0
+
+    :done
+    return p0
+.end method
+
 .method public static overrideLongPressSpeedUpEnabled(Z)Z
     .registers 3
 

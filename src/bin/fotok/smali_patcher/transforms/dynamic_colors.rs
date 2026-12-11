@@ -1,4 +1,4 @@
-use super::TransformResult;
+use super::{TransformResult, external_links::method_entry_offset};
 use crate::wallpaper::ROLES;
 use anyhow::{Context, ensure};
 use regex::Regex;
@@ -7,6 +7,7 @@ use std::fmt::Write;
 const BRIDGE: &str = "Ldev/fotok/bridge/FoTokDynamicColors;";
 const STYLE: &str = "Ldev/fotok/bridge/FoTokPaletteStyles;";
 const FUNCTION: &str = "Lkotlin/jvm/functions/Function0;";
+const MUSIC_DETAIL: &str = "Lcom/ss/android/ugc/aweme/music/v2/MusicDetailFragment;";
 
 pub(super) fn patch_fotok_dynamic_colors(content: &str) -> TransformResult<'_> {
     let owner = content
@@ -20,6 +21,9 @@ pub(super) fn patch_fotok_dynamic_colors(content: &str) -> TransformResult<'_> {
     };
     if content.contains(BRIDGE) || content.contains("->fotokPalette(") {
         return Ok((content.into(), 0));
+    }
+    if owner == Some(MUSIC_DETAIL) {
+        return patch_music_detail_background(content);
     }
     let (holder, suppliers) = match factory {
         "LX/05sv;" => ("LX/01X0;", ["LX/05t8;", "LX/05tK;", "LX/05tL;", "LX/05tM;"]),
@@ -113,6 +117,22 @@ pub(super) fn patch_fotok_dynamic_colors(content: &str) -> TransformResult<'_> {
     }
     patched.push_str("    return-void\n.end method\n");
     Ok((patched.into(), count))
+}
+
+fn patch_music_detail_background(content: &str) -> TransformResult<'_> {
+    let header = ".method public final onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V";
+    let start = content
+        .find(header)
+        .context("missing music detail onViewCreated")?;
+    let (method, _) = content[start..]
+        .split_once(".end method")
+        .context("unfinished music detail onViewCreated")?;
+    let entry = start + method_entry_offset(method, "music detail onViewCreated")?;
+    let mut patched = content.to_owned();
+    patched.insert_str(entry, &format!(
+        "    invoke-static/range {{p1 .. p1}}, {BRIDGE}->applyMusicDetailBackground(Landroid/view/View;)V\n\n"
+    ));
+    Ok((patched.into(), 1))
 }
 
 fn patch_default_palette_cache<'a>(
@@ -258,4 +278,30 @@ fn patch_bottom_tab_colors<'a>(content: &'a str, owner: &str) -> TransformResult
 .end method"
     )?;
     Ok((patched.into(), 2))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn music_detail_background_uses_the_fragment_view_once() {
+        let source = format!(
+            ".class public final {MUSIC_DETAIL}
+.method public final onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V
+    .registers 20
+    move-object/from16 v7, p1
+    return-void
+.end method"
+        );
+        let (patched, count) = patch_fotok_dynamic_colors(&source).unwrap();
+        assert_eq!(count, 1);
+        assert!(patched.contains(&format!(
+            "invoke-static/range {{p1 .. p1}}, {BRIDGE}->applyMusicDetailBackground(Landroid/view/View;)V\n\n    move-object/from16 v7, p1"
+        )));
+        assert_eq!(patch_fotok_dynamic_colors(&patched).unwrap().1, 0);
+
+        let other = source.replace(MUSIC_DETAIL, "Lother/Fragment;");
+        assert_eq!(patch_fotok_dynamic_colors(&other).unwrap().1, 0);
+    }
 }

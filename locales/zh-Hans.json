@@ -251,6 +251,8 @@
     "notifications.video_likes.title": "隐藏视频点赞通知",
     "playback.background.description": "离开 TikTok 后继续播放",
     "playback.background.title": "后台播放*",
+    "playback.clear_display_lock.description": "切换视频时保持清屏状态",
+    "playback.clear_display_lock.title": "保持清屏模式",
     "playback.hold_2x.description": "长按视频，向下滑动后松开",
     "playback.hold_2x.title": "长按滑动锁定 2 倍速",
     "playback.speed_3x.ascii_title": "3 倍视频速度*",

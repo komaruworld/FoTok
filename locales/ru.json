@@ -251,6 +251,8 @@
     "notifications.video_likes.title": "Скрыть уведомления о лайках видео",
     "playback.background.description": "Продолжать воспроизведение вне TikTok",
     "playback.background.title": "Фоновое воспроизведение*",
+    "playback.clear_display_lock.description": "Сохранять чистый экран при перелистывании видео",
+    "playback.clear_display_lock.title": "Фиксация чистого экрана",
     "playback.hold_2x.description": "Удерживайте видео, сдвиньте вниз и отпустите",
     "playback.hold_2x.title": "Фиксация 2× удержанием",
     "playback.speed_3x.ascii_title": "3x скорость видео*",

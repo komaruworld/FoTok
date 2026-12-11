@@ -942,6 +942,22 @@
 
     invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
+
+    const-string v2, "Фиксация чистого экрана"
+
+    const-string v3, "Сохранять чистый экран при перелистывании видео"
+
+    const-string v4, "fotok.playback.clear_display_lock"
+
+    const/4 v5, 0x0
+
+    invoke-static/range {v1 .. v6}, Ldev/fotok/bridge/FoTokUi;->toggleRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Landroid/view/View;
+
+    move-result-object v10
+
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
     invoke-virtual {v8, v9}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
     invoke-static {p0, v8}, Ldev/fotok/bridge/FoTokSectionUi;->addGap(Landroid/content/Context;Landroid/widget/LinearLayout;)V

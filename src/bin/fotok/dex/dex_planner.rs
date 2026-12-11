@@ -83,12 +83,14 @@ const WATERMARK_MARKERS: &[&[u8]] = &[
 /// watermark, or region-invoke heuristics.
 const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"setDiggAnimationListener",
+    b"Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;",
     b"LX/0FDU;",
     b"LX/0ICi;",
     b"Lcom/ss/android/ugc/aweme/resources/ChatCustomizeResourceHelper;",
     b"isLockedWheeBubble",
     b"screenBrightness",
     b"changeBackground isDark: ",
+    b"Lcom/ss/android/ugc/aweme/music/v2/MusicDetailFragment;",
     b"Lcom/ss/android/vesdk/VECameraSettings;",
     b"Lcom/ss/android/ugc/awemepushlib/manager/MessageShowHandler;",
     b"com/ss/android/ugc/aweme/app/host/AwemeHostApplication;",

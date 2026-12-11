@@ -74,6 +74,24 @@
     return v0
 .end method
 
+.method public static applyMusicDetailBackground(Landroid/view/View;)V
+    .locals 3
+    sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
+    if-eqz v0, :done
+    # The transparent music page can sit above a window with the opposite theme.
+    invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
+    move-result-object v0
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokDynamicColors;->pageColor(Landroid/content/Context;)I
+    move-result v0
+    invoke-static {v0}, Landroid/graphics/Color;->alpha(I)I
+    move-result v1
+    const/16 v2, 0xff
+    if-ne v1, v2, :done
+    invoke-virtual {p0, v0}, Landroid/view/View;->setBackgroundColor(I)V
+    :done
+    return-void
+.end method
+
 .method public static wallpaperPageColor(Z)I
     .locals 2
     const v0, __FOTOK_PAGE_ATTR__

@@ -180,6 +180,7 @@ impl PatchPipeline {
                 patch_fotok_long_press_speed_lock,
             ),
             transform("remember playback speed", patch_fotok_playback_speed),
+            transform("keep clear display on swipe", patch_clear_display_lock),
             transform("open external links directly", patch_fotok_external_links),
             transform("use direct share links", share_links::patch),
             transform("extend offline limits", patch_fotok_offline_limits),

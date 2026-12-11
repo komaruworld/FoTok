@@ -251,6 +251,8 @@
     "notifications.video_likes.title": "Приховати сповіщення про вподобання відео",
     "playback.background.description": "Продовжувати відтворення поза TikTok",
     "playback.background.title": "Фонове відтворення*",
+    "playback.clear_display_lock.description": "Зберігати чистий екран під час гортання відео",
+    "playback.clear_display_lock.title": "Фіксація чистого екрана",
     "playback.hold_2x.description": "Утримуйте відео, посуньте вниз і відпустіть",
     "playback.hold_2x.title": "Фіксація 2× утримуванням",
     "playback.speed_3x.ascii_title": "Швидкість відео 3×*",

@@ -1,6 +1,35 @@
 use super::*;
 
 #[test]
+fn clear_display_lock_wraps_panel_and_listener_reads_once() {
+    let panel = "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;";
+    let hook = "Ldev/fotok/bridge/FoTokPlayback;->keepClearDisplayOnSwipe(Z)Z";
+    let source = format!(
+        r#"    iget-boolean v1, p0, {panel}->LLJJL:Z
+    if-eqz v1, :skip
+    iget-boolean v0, v0, {panel}->LLJJL:Z
+    if-nez v0, :skip
+    iput-boolean v1, p0, {panel}->LLJJL:Z
+    iget-boolean v2, p0, {panel}->LLLF:Z
+    iget-boolean v3, v0, LX/Other;->LLJJL:Z
+    :skip
+    return-void"#
+    );
+    let (patched, count) = patch_clear_display_lock(&source).unwrap();
+    assert_eq!(count, 2);
+    for (register, branch) in [("v1", "if-eqz"), ("v0", "if-nez")] {
+        assert!(patched.contains(&format!(
+            "{panel}->LLJJL:Z\n\n    invoke-static {{{register}}}, {hook}\n\n    move-result {register}\n    {branch} {register}, :skip"
+        )));
+    }
+    let unchanged = source.find("    iput-boolean").unwrap();
+    assert!(patched.ends_with(&source[unchanged..]));
+    assert_eq!(patch_clear_display_lock(&patched).unwrap().1, 0);
+    let partial = patched.replacen(hook, "LX/Other;->read(Z)Z", 1);
+    assert!(patch_clear_display_lock(&partial).is_err());
+}
+
+#[test]
 fn playback_speed_inherits_remembered_speed_only_for_a_different_item() {
     let getter = |name, field| {
         format!(

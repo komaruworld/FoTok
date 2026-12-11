@@ -251,6 +251,8 @@
     "notifications.video_likes.title": "Hide video-like notifications",
     "playback.background.description": "Continue playback outside TikTok",
     "playback.background.title": "Background playback*",
+    "playback.clear_display_lock.description": "Keep Clear Display enabled while scrolling through videos",
+    "playback.clear_display_lock.title": "Clear Display Lock",
     "playback.hold_2x.description": "Hold the video, slide down, and release",
     "playback.hold_2x.title": "Hold-and-slide 2× lock",
     "playback.speed_3x.ascii_title": "3x video speed*",

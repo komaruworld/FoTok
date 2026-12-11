@@ -28,6 +28,7 @@ fn standard_pipeline_preserves_transform_order() {
             "apply Camera2 quality to every recorder path",
             "enable hold-and-slide 2x lock",
             "remember playback speed",
+            "keep clear display on swipe",
             "open external links directly",
             "use direct share links",
             "extend offline limits",

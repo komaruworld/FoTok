@@ -409,9 +409,9 @@ mod tests {
 
         catalog.validate().expect("validate localization catalogs");
 
-        assert_eq!(catalog.index.russian_source.len(), 281);
+        assert_eq!(catalog.index.russian_source.len(), 283);
         assert_eq!(catalog.index.english_source.len(), 19);
-        assert_eq!(catalog.index.unique_id_count(), 298);
+        assert_eq!(catalog.index.unique_id_count(), 300);
         assert_eq!(
             catalog.russian.translations.get("news.fotok"),
             Some("Новости FoTok")

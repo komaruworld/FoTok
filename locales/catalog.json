@@ -191,6 +191,8 @@
     "comments.filter.action",
     "appearance.color.preset.purple",
     "playback.background.title",
+    "playback.clear_display_lock.title",
+    "playback.clear_display_lock.description",
     "appearance.color.custom.format_hint",
     "feed.photos",
     "appearance.color.scope.fotok.description",

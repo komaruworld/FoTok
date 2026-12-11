@@ -94,6 +94,7 @@ fn patch_dir_writes_section_navigation_and_grouped_settings() {
         "fotok.quick.video_3x_speed",
         "fotok.playback.hold_slide_2x_lock",
         "fotok.quick.background_play",
+        "fotok.playback.clear_display_lock",
         "fotok.hide_count.views",
         "fotok.hide_count.likes",
         "fotok.hide_count.comments",
@@ -107,6 +108,23 @@ fn patch_dir_writes_section_navigation_and_grouped_settings() {
         );
         assert_eq!(section_ui.matches(preference_key).count(), 1);
     }
+
+    let lock_setting = feed_page
+        .split_once("\"fotok.playback.clear_display_lock\"")
+        .unwrap()
+        .1;
+    assert!(lock_setting.trim_start().starts_with("const/4 v5, 0x0"));
+    let playback = fs::read_to_string(bridge_dir.join("FoTokPlayback.smali")).unwrap();
+    let lock = smali_method(
+        &playback,
+        ".method public static keepClearDisplayOnSwipe(Z)Z",
+    );
+    assert!(lock.contains("if-nez p0, :done"));
+    assert!(lock.contains("const-string v0, \"fotok.playback.clear_display_lock\""));
+    assert!(
+        lock.contains("invoke-static {v0, p0}, Ldev/fotok/bridge/FoTokPlayback;->featureEnabled")
+    );
+    assert!(lock.contains(":done\n    return p0"));
 
     let messages_page = smali_method(&section_ui, ".method public static messagesPage");
     for preference_key in [
