@@ -1373,7 +1373,7 @@ package_apk() {
     local aligned_tmp
     aligned_tmp="$(mktemp -p "$TMP_ROOT" alignedXXXXXX.apk)"
     if command -v "$ZIPALIGN_BIN" >/dev/null 2>&1; then
-      "$ZIPALIGN_BIN" -p -f 4 "$_tmp" "$aligned_tmp"
+      "$ZIPALIGN_BIN" -P 16 -f 4 "$_tmp" "$aligned_tmp"
       mv "$aligned_tmp" "$_out"
     else
       mv "$_tmp" "$_out"

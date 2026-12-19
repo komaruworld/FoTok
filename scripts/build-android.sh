@@ -59,11 +59,16 @@ detect_ndk_home() {
   return 1
 }
 
+cargo_command=build
+rustc_args=()
 case "${ABI}" in
   arm64-v8a)
     TARGET="aarch64-linux-android"
     CARGO_LINKER_ENV="CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
     LINKER_NAME="aarch64-linux-android21-clang"
+    # Pass the link argument only to libfotok, preserving Cargo's configured rustflags.
+    cargo_command=rustc
+    rustc_args=(-- -C link-arg=-Wl,-z,max-page-size=16384)
     ;;
   armeabi-v7a)
     TARGET="armv7-linux-androideabi"
@@ -105,7 +110,8 @@ export "${CARGO_LINKER_ENV}=${linkers[0]}"
 # Native dependencies, including the OTA decompressor, need the same target as rustc.
 cc_target="${TARGET//-/_}"
 export "CC_${cc_target}=${linkers[0]}"
-export "AR_${cc_target}=$(dirname "${linkers[0]}")/llvm-ar"
+toolchain_bin="$(dirname "${linkers[0]}")"
+export "AR_${cc_target}=$toolchain_bin/llvm-ar"
 
 cd "${ROOT_DIR}"
 
@@ -116,8 +122,8 @@ fi
 
 echo "building libfotok.so for ${ABI} (${TARGET})"
 if ! library_path="$(
-  cargo build --locked --release --lib --no-default-features --target "${TARGET}" \
-    --message-format=json-render-diagnostics |
+  cargo "$cargo_command" --locked --release --lib --no-default-features --target "${TARGET}" \
+    --message-format=json-render-diagnostics "${rustc_args[@]}" |
     jq -ers 'first(.[] | select(.reason == "compiler-artifact" and .target.name == "fotok")
                        | .filenames[] | select(endswith("/libfotok.so")))'
 )"; then
@@ -131,6 +137,10 @@ This environment may use distro Rust without rustup. In that case install the ma
 prebuilt Rust standard library package for ${TARGET}, or use a rustup toolchain.
 EOF
   exit 1
+fi
+
+if [[ "$ABI" == arm64-v8a ]]; then
+  "$ROOT_DIR/scripts/check-arm64-alignment.sh" "$library_path" "$toolchain_bin/llvm-readelf"
 fi
 
 OUT_DIR="${ROOT_DIR}/dist/android/${ABI}"

@@ -64,7 +64,7 @@ fn sign_apk_with_temps(
 ) -> Result<PathBuf> {
     run_command(
         Command::new(&request.zipalign_bin)
-            .arg("-p")
+            .args(["-P", "16"])
             .arg("-f")
             .arg("4")
             .arg(&request.apk)
