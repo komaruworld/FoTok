@@ -8,34 +8,43 @@ const BRIDGE: &str = "Ldev/fotok/bridge/FoTokDynamicColors;";
 const STYLE: &str = "Ldev/fotok/bridge/FoTokPaletteStyles;";
 const FUNCTION: &str = "Lkotlin/jvm/functions/Function0;";
 const MUSIC_DETAIL: &str = "Lcom/ss/android/ugc/aweme/music/v2/MusicDetailFragment;";
+const EFFECT_ROOT: &str = "Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailRootFragment;";
+const EFFECT_DETAIL: &str = "Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailFragment;";
 
 pub(super) fn patch_fotok_dynamic_colors(content: &str) -> TransformResult<'_> {
+    patch_dynamic_colors_for_version(content, crate::class_profile::tiktok_version())
+}
+
+fn patch_dynamic_colors_for_version<'a>(content: &'a str, version: &str) -> TransformResult<'a> {
     let owner = content
         .lines()
         .next()
         .and_then(|line| line.split_whitespace().last());
-    let (resolver, factory, colors) = match crate::class_profile::tiktok_version() {
-        "47.1.3" => ("LX/04lC;", "LX/05sv;", "LX/05tR;"),
-        "48.0.4" => ("LX/02xc;", "LX/0BQw;", "LX/0BTJ;"),
+    let (resolver, factory, colors, bottom_tab) = match version {
+        "47.1.3" => ("LX/04lC;", "LX/05sv;", "LX/05tR;", "LX/06vK;"),
+        "48.0.4" => ("LX/02xc;", "LX/0BQw;", "LX/0BTJ;", "LX/05z8;"),
+        "48.4.2" => ("LX/056N;", "LX/0Bef;", "LX/0Bey;", "LX/07Ej;"),
         _ => return Ok((content.into(), 0)),
     };
     if content.contains(BRIDGE) || content.contains("->fotokPalette(") {
         return Ok((content.into(), 0));
     }
-    if owner == Some(MUSIC_DETAIL) {
-        return patch_music_detail_background(content);
+    if owner == Some(MUSIC_DETAIL)
+        || (matches!(version, "48.0.4" | "48.4.2")
+            && matches!(owner, Some(EFFECT_ROOT | EFFECT_DETAIL)))
+    {
+        return patch_detail_background(content);
     }
     let (holder, suppliers) = match factory {
         "LX/05sv;" => ("LX/01X0;", ["LX/05t8;", "LX/05tK;", "LX/05tL;", "LX/05tM;"]),
+        "LX/0Bef;" => ("LX/01Z5;", ["LX/0Bek;", "LX/0Beq;", "LX/0Ber;", "LX/0Beu;"]),
         _ => ("LX/01WZ;", ["LX/0BTf;", "LX/0BTC;", "LX/0BT9;", "LX/0BTD;"]),
     };
     if owner == Some(holder) {
         return patch_default_palette_cache(content, holder, suppliers);
     }
-    if let Some(owner @ ("LX/05z8;" | "LX/06vK;")) = owner
-        && content.contains("changeBackground isDark: ")
-    {
-        return patch_bottom_tab_colors(content, owner);
+    if owner == Some(bottom_tab) && content.contains("changeBackground isDark: ") {
+        return patch_bottom_tab_colors(content, bottom_tab);
     }
     if owner == Some(resolver) {
         let header =
@@ -119,18 +128,18 @@ pub(super) fn patch_fotok_dynamic_colors(content: &str) -> TransformResult<'_> {
     Ok((patched.into(), count))
 }
 
-fn patch_music_detail_background(content: &str) -> TransformResult<'_> {
+fn patch_detail_background(content: &str) -> TransformResult<'_> {
     let header = ".method public final onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V";
     let start = content
         .find(header)
-        .context("missing music detail onViewCreated")?;
+        .context("missing detail onViewCreated")?;
     let (method, _) = content[start..]
         .split_once(".end method")
-        .context("unfinished music detail onViewCreated")?;
-    let entry = start + method_entry_offset(method, "music detail onViewCreated")?;
+        .context("unfinished detail onViewCreated")?;
+    let entry = start + method_entry_offset(method, "detail onViewCreated")?;
     let mut patched = content.to_owned();
     patched.insert_str(entry, &format!(
-        "    invoke-static/range {{p1 .. p1}}, {BRIDGE}->applyMusicDetailBackground(Landroid/view/View;)V\n\n"
+        "    invoke-static/range {{p1 .. p1}}, {BRIDGE}->applyDetailBackground(Landroid/view/View;)V\n\n"
     ));
     Ok((patched.into(), 1))
 }
@@ -201,14 +210,31 @@ fn patch_default_palette_cache<'a>(
 
 fn patch_bottom_tab_colors<'a>(content: &'a str, owner: &str) -> TransformResult<'a> {
     let mut patched = content.to_owned();
-    let (update, setter) = if owner == "LX/05z8;" {
-        (
+    let (update, setter, attr) = match owner {
+        "LX/07Ej;" => (
+            "LIZJ",
+            "    invoke-virtual {p0, p1}, LX/07Ej;->LJJLIIIJJIZ(I)V",
+            "0x7f0603a6",
+        ),
+        "LX/05z8;" => (
             "LJ",
             "    invoke-virtual {p0, p1}, LX/05z8;->LJJLIIIJJIZ(I)V",
-        )
-    } else {
-        ("LIZ", "    invoke-virtual {v0, p1}, LX/06vR;->LIZ(I)V")
+            "0x7f0603a3",
+        ),
+        _ => (
+            "LIZ",
+            "    invoke-virtual {v0, p1}, LX/06vR;->LIZ(I)V",
+            "0x7f0603a0",
+        ),
     };
+    let (boxed, color) = if owner == "LX/07Ej;" {
+        ("v2", "v3")
+    } else {
+        ("v3", "v4")
+    };
+    let unbox = format!(
+        "    invoke-virtual {{{boxed}}}, Ljava/lang/Integer;->intValue()I\n\n    move-result {color}\n"
+    );
     for (signature, register, anchor, after) in [
         (
             format!("{update}(ILjava/lang/Float;)V"),
@@ -216,12 +242,7 @@ fn patch_bottom_tab_colors<'a>(content: &'a str, owner: &str) -> TransformResult
             setter,
             false,
         ),
-        (
-            "LJIIJ(Z)V".to_owned(),
-            "v4",
-            "    invoke-virtual {v3}, Ljava/lang/Integer;->intValue()I\n\n    move-result v4\n",
-            true,
-        ),
+        ("LJIIJ(Z)V".to_owned(), color, unbox.as_str(), true),
     ] {
         let start = patched
             .find(&format!(".method public final {signature}"))
@@ -240,11 +261,6 @@ fn patch_bottom_tab_colors<'a>(content: &'a str, owner: &str) -> TransformResult
             "\n    invoke-static {{{register}}}, {owner}->fotokBottomTabColor(I)I\n\n    move-result {register}\n"
         ));
     }
-    let attr = if owner == "LX/05z8;" {
-        "0x7f0603a3"
-    } else {
-        "0x7f0603a0"
-    };
     writeln!(
         patched,
         "
@@ -285,6 +301,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bottom_tab_4842_tints_both_updates_with_the_page_color() {
+        let source = r#".class public final LX/07Ej;
+.method public final LIZJ(ILjava/lang/Float;)V
+    .registers 6
+    invoke-virtual {p0, p1}, LX/07Ej;->LJJLIIIJJIZ(I)V
+    return-void
+.end method
+.method public final LJIIJ(Z)V
+    .registers 6
+    invoke-virtual {p0, p1}, LX/07Ej;->LJLIIL(Z)Ljava/lang/Integer;
+    move-result-object v2
+    invoke-virtual {v2}, Ljava/lang/Integer;->intValue()I
+
+    move-result v3
+
+    invoke-virtual {p0, v3}, LX/07Ej;->LJJLIIIJJIZ(I)V
+    const-string v0, "changeBackground isDark: "
+    return-void
+.end method"#;
+        let (patched, count) = patch_dynamic_colors_for_version(source, "48.4.2").unwrap();
+        assert_eq!(count, 2);
+        assert!(patched.contains("const v0, 0x7f0603a6"));
+        for register in ["p1", "v3"] {
+            assert!(patched.contains(&format!(
+                "invoke-static {{{register}}}, LX/07Ej;->fotokBottomTabColor(I)I\n\n    move-result {register}"
+            )));
+        }
+        assert_eq!(
+            patch_dynamic_colors_for_version(&patched, "48.4.2")
+                .unwrap()
+                .1,
+            0
+        );
+        assert_eq!(
+            patch_dynamic_colors_for_version(source, "48.0.4")
+                .unwrap()
+                .1,
+            0
+        );
+    }
+
+    #[test]
     fn music_detail_background_uses_the_fragment_view_once() {
         let source = format!(
             ".class public final {MUSIC_DETAIL}
@@ -297,7 +355,7 @@ mod tests {
         let (patched, count) = patch_fotok_dynamic_colors(&source).unwrap();
         assert_eq!(count, 1);
         assert!(patched.contains(&format!(
-            "invoke-static/range {{p1 .. p1}}, {BRIDGE}->applyMusicDetailBackground(Landroid/view/View;)V\n\n    move-object/from16 v7, p1"
+            "invoke-static/range {{p1 .. p1}}, {BRIDGE}->applyDetailBackground(Landroid/view/View;)V\n\n    move-object/from16 v7, p1"
         )));
         assert_eq!(patch_fotok_dynamic_colors(&patched).unwrap().1, 0);
 

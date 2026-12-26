@@ -83,6 +83,52 @@ fn patch_dir_removes_obsolete_bridge_features() {
 }
 
 #[test]
+fn device_info_previews_the_same_settings_that_are_copied() {
+    let dir = tempfile::tempdir().unwrap();
+    let smali = dir.path().join("smali");
+    fs::create_dir(&smali).unwrap();
+    patch_dir(dir.path()).unwrap();
+    let bridge = smali.join("dev/fotok/bridge");
+    let dialog = fs::read_to_string(bridge.join("FoTokDeviceInfoClick.smali")).unwrap();
+    let report = fs::read_to_string(bridge.join("FoTokSettingsReport.smali")).unwrap();
+    let hook = "invoke-static {v0, v1, v2}, Ldev/fotok/bridge/FoTokSettingsReport;->append";
+    assert!(report.contains("Lorg/json/JSONObject;->quote("));
+    assert!(report.contains("  # changed"));
+    assert_eq!(dialog.matches(hook).count(), 1);
+    let (_, after) = dialog.split_once(hook).unwrap();
+    let save = after
+        .find("iput-object v1, p0, Ldev/fotok/bridge/FoTokDeviceInfoClick;->deviceInfo")
+        .unwrap();
+    let preview = after
+        .find("invoke-virtual {v2, v1}, Landroid/app/AlertDialog$Builder;->setMessage")
+        .unwrap();
+    assert!(save < preview);
+    assert!(
+        dialog.contains("iget-object v1, p0, Ldev/fotok/bridge/FoTokDeviceInfoClick;->deviceInfo")
+    );
+    assert!(dialog.contains("invoke-static {v3, v1}, Landroid/content/ClipData;->newPlainText"));
+    for key in [
+        "quick.new_profile",
+        "feed.date_format",
+        "comment_filter.blocked_words",
+        "comment_filter.min_words",
+        "ab.custom.boolean",
+    ] {
+        assert!(report.contains(key), "missing setting {key}");
+    }
+    for private_key in [
+        "autostreak.sessions",
+        "rss.synthetic.messages",
+        "fake_streak.uid",
+        "inbox.users.json",
+        "font_path",
+        "installer.session",
+    ] {
+        assert!(!report.contains(private_key), "private field {private_key}");
+    }
+}
+
+#[test]
 fn patch_dir_writes_git_label_to_device_info() {
     let dir = std::env::temp_dir().join(format!(
         "fotok-smali-patcher-{}-{}",
@@ -101,7 +147,10 @@ fn patch_dir_writes_git_label_to_device_info() {
 
     let device_info = fs::read_to_string(bridge_dir.join("FoTokDeviceInfoClick.smali"))
         .expect("read device info smali");
-    assert_eq!(device_info.matches(r#"\nСборка FoTok: "#).count(), 1);
+    assert_eq!(
+        device_info.matches("FoTokSettingsReport;->append").count(),
+        1
+    );
     assert!(!device_info.contains(r#"\nGit: "#));
     assert!(!device_info.contains(r#"\nGIT: "#));
     assert!(!device_info.contains("__FOTOK_GIT_LABEL__"));

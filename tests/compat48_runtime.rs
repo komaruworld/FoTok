@@ -7,6 +7,16 @@ fn current_hosts_apply_feed_attachment_and_comment_editor_patches() {
     fs::create_dir(&sources).unwrap();
     let hosts = [
         (
+            "EffectRoot",
+            ".class public final Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailRootFragment;\n.super Ljava/lang/Object;\n.method public final onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V\n    .registers 8\n    return-void\n.end method\n",
+            "FoTokDynamicColors;->applyDetailBackground",
+        ),
+        (
+            "EffectDetail",
+            ".class public Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailFragment;\n.super Ljava/lang/Object;\n.method public final onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V\n    .registers 16\n    return-void\n.end method\n",
+            "FoTokDynamicColors;->applyDetailBackground",
+        ),
+        (
             "Tako",
             ".class public final Lcom/ss/android/ugc/aweme/feed/assem/tikbot/TakoTrigger;\n.super Ljava/lang/Object;\n.method public final Dr(Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;)Z\n    .locals 1\n    const/4 v0, 0x1\n    return v0\n.end method\n",
             "FoTokFeedFilter;->shouldShowAiButton",

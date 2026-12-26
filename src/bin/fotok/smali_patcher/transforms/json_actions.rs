@@ -59,6 +59,11 @@ fn patch_comment_action(content: &str) -> TransformResult<'_> {
         anyhow::bail!("expected exactly one comment adapter anchor, found {anchor_count}");
     }
 
+    let comment_field = if crate::class_profile::tiktok_version() == "48.4.2" {
+        "LLJLIL"
+    } else {
+        "LLJJLIIIJLLLLLLLZ"
+    };
     let replacement = format!(
         concat!(
             "    {}\n\n",
@@ -67,13 +72,13 @@ fn patch_comment_action(content: &str) -> TransformResult<'_> {
             "    move-result-object v1\n\n",
             "    iget-object v2, p0, ",
             "Lcom/ss/android/ugc/aweme/comment/longpresspanel/ui/",
-            "CommentLongPressFragment;->LLJJLIIIJLLLLLLLZ:",
+            "CommentLongPressFragment;->{}:",
             "Lcom/ss/android/ugc/aweme/comment/model/Comment;\n\n",
             "    invoke-static {{p1, v1, v2}}, {}\n\n",
             "    move-result-object p1\n\n",
             "{}"
         ),
-        COMMENT_ACTION_MARKER, COMMENT_ACTION_CALL, COMMENT_ADAPTER_ANCHOR
+        COMMENT_ACTION_MARKER, comment_field, COMMENT_ACTION_CALL, COMMENT_ADAPTER_ANCHOR
     );
     Ok((
         content
@@ -84,8 +89,14 @@ fn patch_comment_action(content: &str) -> TransformResult<'_> {
 }
 
 fn patch_message_action(content: &str) -> TransformResult<'_> {
-    if !content.contains(MESSAGE_LONG_PRESS_METHOD) {
-        anyhow::bail!("message long-press class is missing EF1(LX/1Dpp;)V");
+    let updated = crate::class_profile::tiktok_version() == "48.4.2";
+    let method = if updated {
+        ".method public final C03(LX/1Dpp;)V"
+    } else {
+        MESSAGE_LONG_PRESS_METHOD
+    };
+    if !content.contains(method) {
+        anyhow::bail!("message long-press class is missing {method}");
     }
 
     let call_count = content.matches(MESSAGE_ACTION_CALL).count();
@@ -99,6 +110,22 @@ fn patch_message_action(content: &str) -> TransformResult<'_> {
         );
     }
 
+    if updated {
+        let sink = "    iput-object v11, v4, LX/1Dq3;->LIZJ:Ljava/util/List;";
+        let body = content
+            .split_once(method)
+            .and_then(|(_, tail)| tail.split_once(".end method"))
+            .ok_or_else(|| anyhow::anyhow!("unterminated message long-press method"))?
+            .0;
+        anyhow::ensure!(
+            body.matches(sink).count() == 1 && content.matches(sink).count() == 1,
+            "unexpected message action list"
+        );
+        let replacement = format!(
+            "    iget-object v10, v8, LX/1Dpp;->LIZ:Landroid/view/View;\n\n    iget-object v1, v8, LX/1Dpp;->LIZIZ:LX/0BVO;\n\n    invoke-static {{v11, v10, v1}}, {MESSAGE_ACTION_CALL}\n\n{sink}"
+        );
+        return Ok((content.replacen(sink, &replacement, 1).into(), 1));
+    }
     let current_sink = "    iput-object v2, v4, LX/1Dq3;->LIZJ:Ljava/util/List;";
     if content.matches(current_sink).count() == 1 {
         let replacement = format!(

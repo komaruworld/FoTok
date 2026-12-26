@@ -804,6 +804,20 @@ fn patch_dir_writes_fotok_language_controls() {
     assert!(init_provider.contains("FoTokLanguage;->init(Landroid/content/Context;)V"));
     assert!(init_provider.contains("FoTokContentControls;->init(Landroid/content/Context;)V"));
     assert!(init_provider.contains("FoTokPlayback;->init(Landroid/content/Context;)V"));
+    let theme = init_provider
+        .split_once("const-string v1, \"dark_mode\"")
+        .unwrap()
+        .1
+        .split_once(".end method")
+        .unwrap()
+        .0;
+    let (guard, write) = theme.split_once("if-nez v2, :mark_initialized").unwrap();
+    assert!(guard.contains("SharedPreferences;->contains(Ljava/lang/String;)Z"));
+    let (defaults, marker) = write.split_once(":mark_initialized").unwrap();
+    assert!(defaults.contains("->putInt(Ljava/lang/String;I)"));
+    assert!(defaults.contains("if-eqz v1, :done"));
+    assert!(marker.contains("fotok.stock_theme.system_initialized"));
+    assert!(!marker.contains("->putInt("));
     assert!(init_provider.contains("FoTokExternalBrowser;->init(Landroid/content/Context;)V"));
 
     let language_click = fs::read_to_string(bridge_dir.join("FoTokLanguageClick.smali"))
@@ -888,7 +902,7 @@ fn patch_dir_writes_fotok_language_controls() {
         ("FoTokPrivacyUi.smali", 1),
         ("FoTokStickerFormatClick.smali", 2),
         ("FoTokCreditsClick.smali", 2),
-        ("FoTokDeviceInfoClick.smali", 7),
+        ("FoTokDeviceInfoClick.smali", 4),
         ("FoTokSmartClick.smali", 3),
         ("FoTokFontCustomClick.smali", 3),
         ("FoTokAbCustomClick.smali", 3),
@@ -1077,7 +1091,7 @@ fn patch_dir_writes_polished_fotok_settings_ui() {
     assert!(device_info.contains("Копировать"));
     assert!(device_info.contains("Закрыть"));
     assert!(device_info.contains("Landroid/content/ClipboardManager;"));
-    assert_eq!(device_info.matches(r#"\nСборка FoTok: "#).count(), 1);
+    assert!(device_info.contains("FoTokSettingsReport;->append"));
     assert!(!device_info.contains(r#"\nGit: "#));
     assert!(!device_info.contains(r#"\nGIT: "#));
 
@@ -1547,7 +1561,7 @@ fn patch_dir_writes_fotok_font_controls() {
     assert!(ui.contains("Перезапустить TikTok"));
     assert!(!ui.contains("CARD: ПЕРЕЗАПУСК"));
     assert!(ui.contains("Инфо об устройстве"));
-    assert!(ui.contains("Модель, Android и версии приложения"));
+    assert!(ui.contains("Устройство, версии и настройки FoTok"));
     assert_eq!(ui.matches("Beta").count(), 1);
     assert!(!ui.contains("Хуки JSON"));
     assert!(ui.contains("FoTokFontMenuClick;-><init>(Landroid/content/Context;)V"));

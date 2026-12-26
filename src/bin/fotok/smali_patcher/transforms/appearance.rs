@@ -124,9 +124,19 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
     };
     let (selected_icon_field, likes_text_field, anchor_kind, bridge_method) = match class_descriptor
     {
+        host if crate::class_profile::tiktok_version() == "48.4.2"
+            && host == classes().photo_comment_like =>
+        {
+            (
+                "LL",
+                "LLJJJJ",
+                CommentLikeAnchor::BeforeEventGate,
+                "applyPhotoCommentLikeChild",
+            )
+        }
         host if crate::class_profile::tiktok_version() == "48.0.4"
             && (host == classes().photo_comment_like
-                || host == classes().photo_comment_like_v2) =>
+                || Some(host) == classes().photo_comment_like_v2.as_deref()) =>
         {
             (
                 "LL",
@@ -137,6 +147,26 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
                 } else {
                     "applyPhotoCommentLikeChildV2"
                 },
+            )
+        }
+        host if host == classes().comment_like
+            && crate::class_profile::tiktok_version() == "48.4.2" =>
+        {
+            (
+                "LLJLLL",
+                "LLJZIJLIL",
+                CommentLikeAnchor::BeforeEventGate,
+                "applyMainCommentLikeChild",
+            )
+        }
+        host if host == classes().compact_comment_like
+            && crate::class_profile::tiktok_version() == "48.4.2" =>
+        {
+            (
+                "LLJJL",
+                "LLJL",
+                CommentLikeAnchor::BeforeReturn,
+                "applyCompactCommentLikeChild",
             )
         }
         host if host == classes().comment_like => (
@@ -151,7 +181,7 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_like_widget(
             CommentLikeAnchor::BeforeEventGate,
             "applyPhotoCommentLikeChild",
         ),
-        host if host == classes().photo_comment_like_v2 => (
+        host if Some(host) == classes().photo_comment_like_v2.as_deref() => (
             "LLLII",
             "LLLIIIIL",
             CommentLikeAnchor::BeforeEventGate,
@@ -286,9 +316,14 @@ pub(in crate::smali_patcher) fn patch_missing_block_user_toast_strings(
         return Ok((content.into(), 0));
     }
 
-    let method_pattern = Regex::new(
-        r#"(?s)\.method public final LJIIL\(ILandroid/app/Activity;\)V\s+\.registers\s+\d+.*?\.end method"#,
-    )?;
+    let method = if crate::class_profile::tiktok_version() == "48.4.2" {
+        "LJIILIIL"
+    } else {
+        "LJIIL"
+    };
+    let method_pattern = Regex::new(&format!(
+        r"(?s)\.method public final {method}\(ILandroid/app/Activity;\)V\s+\.registers\s+\d+.*?\.end method",
+    ))?;
     if !method_pattern.is_match(content) {
         return Ok((content.into(), 0));
     }
@@ -323,7 +358,10 @@ pub(in crate::smali_patcher) fn patch_missing_block_user_toast_strings(
     return-void
 .end method"#;
 
-    let patched = method_pattern.replace(content, replacement).into_owned();
+    let replacement = replacement.replacen(" LJIIL(", &format!(" {method}("), 1);
+    let patched = method_pattern
+        .replace(content, replacement.as_str())
+        .into_owned();
     Ok((patched.into(), 1))
 }
 
@@ -440,8 +478,11 @@ fn inject_after_register_declaration<'a>(
 pub(in crate::smali_patcher) fn patch_fotok_like_lottie_animation(
     content: &str,
 ) -> TransformResult<'_> {
+    if content.contains("\"#FF4B80\"") {
+        return patch_repost_gradient(content);
+    }
     let host = smali_class_descriptor(content);
-    if let Some(host @ ("LX/04PO;" | "LX/05zn;")) = host {
+    if let Some(host @ ("LX/04PO;" | "LX/05zn;" | "LX/06Mz;")) = host {
         return patch_double_tap_like_animation(content, host);
     }
     if host != Some(classes().like_drawable.as_str()) || content.contains("->beginLikeFrame(") {
@@ -487,6 +528,49 @@ pub(in crate::smali_patcher) fn patch_fotok_like_lottie_animation(
     Ok((legacy_setter.replace(&patched, "").into_owned().into(), 1))
 }
 
+fn patch_repost_gradient(content: &str) -> TransformResult<'_> {
+    const HOOK: &str =
+        "Ldev/fotok/bridge/FoTokAccentView;->repostGradient(Landroid/view/View;[I)[I";
+    const GRADIENT: &str =
+        "Landroid/graphics/LinearGradient;-><init>(FFFF[I[FLandroid/graphics/Shader$TileMode;)V";
+    // The long-press fill and its fading edge use separate shaders. Only replace
+    // the first shader's local color array, so a recycled view keeps its original.
+    if !content.contains(".super Landroid/view/View;")
+        || !content.contains("\"#FE2C55\"")
+        || !content.contains("\"#FF3353\"")
+        || !content.contains("->setDstIn(Landroid/graphics/Paint;)V")
+    {
+        return Ok((content.into(), 0));
+    }
+    let Some((_, body)) =
+        content.split_once(".method public final onDraw(Landroid/graphics/Canvas;)V")
+    else {
+        return Ok((content.into(), 0));
+    };
+    let Some((draw, _)) = body.split_once(".end method") else {
+        return Ok((content.into(), 0));
+    };
+    if draw.matches(GRADIENT).count() != 2 || draw.contains(HOOK) {
+        return Ok((content.into(), 0));
+    }
+    let (fill, _) = draw.split_once(GRADIENT).expect("first gradient");
+    let colors = Regex::new(r"(?m)^    iget-object v12, v1, LX/\w+;->\w+:\[I$")?;
+    let Some(read) = colors.find(fill) else {
+        return Ok((content.into(), 0));
+    };
+    if !fill[..read.start()].contains("move-object/from16 v1, p0")
+        || !fill.ends_with("invoke-direct/range {v7 .. v14}, ")
+    {
+        return Ok((content.into(), 0));
+    }
+    let mut patched = content.to_owned();
+    patched.insert_str(
+        content.len() - body.len() + read.end(),
+        &format!("\n\n    invoke-static {{v1, v12}}, {HOOK}\n\n    move-result-object v12"),
+    );
+    Ok((patched.into(), 1))
+}
+
 fn patch_double_tap_like_animation<'a>(content: &'a str, host: &str) -> TransformResult<'a> {
     let signature = ".method public final LIZJ(FFLcom/ss/android/ugc/aweme/feed/model/Aweme;)V\n";
     let Some((start, end)) = content.split_once(signature) else {
@@ -501,8 +585,13 @@ fn patch_double_tap_like_animation<'a>(content: &'a str, host: &str) -> Transfor
     let tint = Regex::new(
         r"(?m)^(    invoke-virtual \{(v\d+), (v\d+)\}, Lcom/bytedance/tux/icon/TuxIconView;->setTintColor\(I\)V)$",
     )?;
+    let field = if host == "LX/06Mz;" {
+        "LLJLLL"
+    } else {
+        "LLJLIL"
+    };
     let cached = Regex::new(&format!(
-        r"(?m)^    sget-object (v\d+), {}->LLJLIL:Landroid/graphics/drawable/Drawable;\n\s*(?:invoke-virtual \{{(v\d+), (v\d+)\}}, Landroid/widget/ImageView;->setImageDrawable\(Landroid/graphics/drawable/Drawable;\)V|invoke-static \{{(v\d+), (v\d+)\}}, Ldev/fotok/bridge/FoTokIconPackAsset;->setImageDrawable\(Landroid/widget/ImageView;Landroid/graphics/drawable/Drawable;\)V)$",
+        r"(?m)^    sget-object (v\d+), {}->{field}:Landroid/graphics/drawable/Drawable;\n\s*(?:invoke-virtual \{{(v\d+), (v\d+)\}}, Landroid/widget/ImageView;->setImageDrawable\(Landroid/graphics/drawable/Drawable;\)V|invoke-static \{{(v\d+), (v\d+)\}}, Ldev/fotok/bridge/FoTokIconPackAsset;->setImageDrawable\(Landroid/widget/ImageView;Landroid/graphics/drawable/Drawable;\)V)$",
         regex::escape(host),
     ))?;
     let Some(stock) = cached.captures(method) else {
@@ -535,14 +624,14 @@ fn patch_double_tap_like_animation<'a>(content: &'a str, host: &str) -> Transfor
 pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> TransformResult<'_> {
     let current = crate::class_profile::tiktok_version() == "48.0.4";
     let host = smali_class_descriptor(content);
-    let (popup, window) = if current {
-        ("LX/0IDY;", "LX/0ID4;")
-    } else {
-        ("LX/0Icx;", "LX/0IbS;")
+    let (popup, window, layout, image) = match crate::class_profile::tiktok_version() {
+        "48.4.2" => ("LX/0KGp;", "LX/0JQ0;", "LLJLLIL", "LLJLLL"),
+        "48.0.4" => ("LX/0IDY;", "LX/0ID4;", "LLJLL", "LLJLLIL"),
+        _ => ("LX/0Icx;", "LX/0IbS;", "LLJLL", "LLJLLIL"),
     };
     if host == Some(popup) {
-        let body = format!("iput-object v2, v0, {window}->LLJLL:Landroid/widget/LinearLayout;");
-        let arrow = format!("iput-object v5, v0, {window}->LLJLLIL:Landroid/widget/ImageView;");
+        let body = format!("iput-object v2, v0, {window}->{layout}:Landroid/widget/LinearLayout;");
+        let arrow = format!("iput-object v5, v0, {window}->{image}:Landroid/widget/ImageView;");
         let body_hook = "invoke-static {v2}, Ldev/fotok/bridge/FoTokDynamicColors;->tintInboxPopupBody(Landroid/view/View;)V";
         let arrow_hook = "invoke-static {v5}, Ldev/fotok/bridge/FoTokDynamicColors;->tintInboxPopupArrow(Landroid/widget/ImageView;)V";
         anyhow::ensure!(
@@ -564,7 +653,10 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Trans
             2,
         ));
     }
-    let (entrance, bind, avatar) = if current {
+    let updated = crate::class_profile::tiktok_version() == "48.4.2";
+    let (entrance, bind, avatar) = if updated {
+        ("LX/0KBC;", "K6", "X6")
+    } else if current {
         ("LX/0MTc;", "g6", "p6")
     } else {
         ("LX/0JkO;", "n6", "y6")
@@ -573,7 +665,8 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Trans
         let pod = "Lcom/ss/android/ugc/aweme/inbox/widget/multi/InboxEntrancePod;";
         let cell = "Lcom/ss/android/ugc/aweme/notice/repo/list/bean/InboxEntranceCell;";
         let image = "Lcom/ss/android/ugc/aweme/base/ui/SmartAvatarImageView;";
-        let header = format!(".method public {bind}({pod})V\n    .registers 10\n");
+        let registers = if updated { 9 } else { 10 };
+        let header = format!(".method public {bind}({pod})V\n    .registers {registers}\n");
         if content.matches(&header).count() == 1 {
             let patched = content.replacen(&header, &format!(
                 "{header}\n    iget-object v0, p1, {pod}->entranceCell:{cell}\n\n    invoke-virtual {{v0}}, {cell}->isActivity()Z\n\n    move-result v0\n\n    invoke-virtual {{p0}}, {entrance}->{avatar}(){image}\n\n    move-result-object v1\n\n    invoke-static {{v1, v0}}, Ldev/fotok/bridge/FoTokDynamicColors;->tintInboxActivityIcon(Landroid/widget/ImageView;Z)V\n"
@@ -581,13 +674,25 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Trans
             return Ok((patched.into(), 1));
         }
     }
-    let comment_send = if current { "LX/0Hno;" } else { "LX/0FQy;" };
+    let comment_send = if updated {
+        "LX/0LYr;"
+    } else if current {
+        "LX/0Hno;"
+    } else {
+        "LX/0FQy;"
+    };
     if host
         == Some(
             "Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListIMBaseVH;",
         )
     {
-        let badge = if current { "LX/0Epr;" } else { "LX/01fJ;" };
+        let badge = if updated {
+            "LX/03IO;"
+        } else if current {
+            "LX/0Epr;"
+        } else {
+            "LX/01fJ;"
+        };
         let pattern = Regex::new(&format!(
             r"(?m)^    (invoke-virtual \{{v2, v0\}}, {}->setBadge(Background|Content)Color\(I\)V)$",
             regex::escape(badge),
@@ -615,7 +720,9 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Trans
         }
     }
     if host == Some("Lcom/ss/android/ugc/aweme/feed/assem/avatar/FeedAvatarDefaultAssem;") {
-        let (style_icon, player) = if current {
+        let (style_icon, player) = if updated {
+            ("LX/045t;->LJJII", "LX/01gk;")
+        } else if current {
             ("LX/03nz;->LJJIIZI", "LX/01dr;")
         } else {
             ("LX/03ZO;->LJIJI", "LX/01eJ;")
@@ -648,7 +755,15 @@ pub(in crate::smali_patcher) fn patch_fotok_badge_colors(content: &str) -> Trans
         ));
     }
 
-    let (tab, model, key, factory, dot_factory) = if current {
+    let (tab, model, key, factory, dot_factory) = if updated {
+        (
+            "LX/06UT;",
+            "LX/06UQ;->LLJJJJLIIL:LX/06Uc;",
+            "LX/06KO;->LIZIZ",
+            "LJJJ",
+            "LJFF",
+        )
+    } else if current {
         (
             "LX/04pX;",
             "LX/04op;->LLJJJ:LX/04qf;",

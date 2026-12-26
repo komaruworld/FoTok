@@ -5,6 +5,9 @@ use aho_corasick::AhoCorasick;
 use crate::smali_patcher::bridge::class_names::ClassNames;
 
 static CLASSES: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| {
+    if crate::class_profile::tiktok_version() == "48.4.2" {
+        return crate::class_profile::hook_classes().clone();
+    }
     serde_json::from_str(include_str!("../../../../../compat/48.0.4/hooks.json")).unwrap()
 });
 static NAMES: LazyLock<(ClassNames, ClassNames)> = LazyLock::new(|| {
@@ -25,7 +28,9 @@ static NAMES: LazyLock<(ClassNames, ClassNames)> = LazyLock::new(|| {
 });
 
 pub(super) fn uses_legacy(name: &str) -> bool {
-    crate::class_profile::tiktok_version() == "48.0.4"
+    matches!(crate::class_profile::tiktok_version(), "48.0.4" | "48.4.2")
+        && !(name == "format comment timestamps"
+            && crate::class_profile::tiktok_version() == "48.4.2")
         && !name.starts_with("tint ")
         && !matches!(
             name,
@@ -138,9 +143,50 @@ impl MemberSwaps {
     }
 }
 
+fn member_names() -> &'static [(&'static str, &'static str, &'static str)] {
+    if crate::class_profile::tiktok_version() == "48.4.2" {
+        return &[
+            (
+                "LX/0Bcu;",
+                "LIZJ(Z)Ljava/util/List;",
+                "Z5(Z)Ljava/util/List;",
+            ),
+            (
+                "LX/1Dnz;",
+                "LJI()Ljava/util/List;",
+                "LJIILJJIL()Ljava/util/List;",
+            ),
+            (
+                "Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/chatlistvo/ChatListSingleChatVH;",
+                "e8(LX/0BcL;I)V",
+                "w8(LX/0BcL;I)V",
+            ),
+            (
+                "Lcom/ss/android/ugc/aweme/im/core/chatlist/impl/engine/ChatListEngine;",
+                "LJJIZ(LX/0Bcu;Ljava/util/Collection;Ljava/lang/String;ZZ)V",
+                "LJJIJIIJI(LX/0Bcu;Ljava/util/Collection;Ljava/lang/String;ZZ)V",
+            ),
+            (
+                "Lcom/ss/android/ugc/aweme/im/customize/wallpaper/vm/WallpaperSettingsViewModel;",
+                "w83(ZLX/03Vg;)Ljava/lang/Object;",
+                "Cb3(ZLX/03Vg;)Ljava/lang/Object;",
+            ),
+            ("LX/0IIu;", "LJIIIIZZ()I", "LJIIJJI()I"),
+            (
+                "LX/0IIu;",
+                "LJIJI(Landroid/widget/TextView;)V",
+                "LJJIL(Landroid/widget/TextView;)V",
+            ),
+            ("LX/0IDD;", "LJJ()V", "LJIJJLI()V"),
+            ("LX/0IDD;", "LJJJJLL()V", "LJJJJJL()V"),
+        ];
+    }
+    MEMBER_NAMES
+}
+
 static REFERENCES: LazyLock<MemberSwaps> = LazyLock::new(|| {
     MemberSwaps::new(
-        MEMBER_NAMES
+        member_names()
             .iter()
             .flat_map(|(owner, old, new)| [format!("{owner}->{old}"), format!("{owner}->{new}")])
             .collect(),
@@ -149,7 +195,7 @@ static REFERENCES: LazyLock<MemberSwaps> = LazyLock::new(|| {
 
 static DECLARATIONS: LazyLock<BTreeMap<&str, MemberSwaps>> = LazyLock::new(|| {
     let mut by_owner = BTreeMap::<_, Vec<_>>::new();
-    for &(owner, old, new) in MEMBER_NAMES {
+    for &(owner, old, new) in member_names() {
         by_owner
             .entry(owner)
             .or_default()

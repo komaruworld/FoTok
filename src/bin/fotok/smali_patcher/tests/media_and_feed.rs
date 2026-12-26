@@ -1,6 +1,60 @@
 use super::*;
 
 #[test]
+fn download_folders_follow_the_source_instead_of_the_file_format() {
+    let downloads = include_str!(
+        "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokMediaDownloadTask.smali"
+    );
+    let photos = include_str!(
+        "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokPhotoDownloader.smali"
+    );
+    let stickers = include_str!(
+        "../../../../../android/smali/dev/fotok/bridge/stickers/FoTokStickerDownloadTask.smali"
+    );
+    let (before_save, after_save) = downloads
+        .split_once("FoTokDownloadFolder;->saveMedia(")
+        .unwrap();
+    let audio_check = before_save.rsplit_once("->audio:Z").unwrap().1;
+    assert!(audio_check.contains(", :default_destination"));
+    assert!(after_save.contains(":default_destination\n    invoke-direct"));
+    assert!(after_save.contains("->insertDestination("));
+
+    let method = |signature: &str| {
+        photos
+            .split_once(signature)
+            .unwrap()
+            .1
+            .split_once(".end method")
+            .unwrap()
+            .0
+    };
+    let posts = method(".method static downloadPost(");
+    let attachments = method(".method static download(Landroid/content/Context;");
+    let media_key = "fotok.download.media_folder";
+    let sticker_key = "fotok.download.sticker_folder";
+    assert!(posts.contains(media_key));
+    assert!(!posts.contains(sticker_key));
+    assert!(attachments.contains(sticker_key));
+    assert!(!attachments.contains(media_key));
+    let (source_check, _) = attachments.split_once(sticker_key).unwrap();
+    assert!(
+        source_check
+            .rsplit_once("->commentPhotos(")
+            .unwrap()
+            .1
+            .contains("if-eqz p2,")
+    );
+    assert!(stickers.contains(sticker_key));
+    assert!(!stickers.contains(media_key));
+    for source in [photos, stickers] {
+        assert!(source.contains("FoTokDownloadFolder;->save("));
+        assert!(source.contains("->publishWithMediaStore("));
+        assert!(source.contains("->publishLegacy("));
+        assert!(source.contains("FoTokDownloadFolder;->showError("));
+    }
+}
+
+#[test]
 fn avatar_activities_attach_download_without_application_callbacks() {
     for name in ["EnlargeAvatarActivity", "EnlargeAvatarOptActivity"] {
         let smali = format!(
@@ -2378,35 +2432,59 @@ fn media_download_saves_photo_post_images_before_video() {
         .expect("showVideo method end")
         .0;
     let photo_check = show_video
-        .find("FoTokMediaDownloader;->photoImages(Ljava/lang/Object;)Ljava/util/List;")
+        .find("FoTokPhotoDownloader;->postPhotos(Ljava/lang/Object;)Ljava/util/List;")
         .expect("photo post check");
     let video_lookup = show_video
         .find("const-string v0, \"getVideo\"")
         .expect("video lookup");
     assert!(photo_check < video_lookup);
-    assert!(show_video.contains(
-        "FoTokMediaDownloader;->downloadPhotos(Landroid/content/Context;Ljava/lang/Object;Ljava/util/List;)V"
+    let photo_branch = &show_video[photo_check..video_lookup];
+    assert!(photo_branch.contains(
+        "FoTokPhotoDownloadAction;->startPost(Landroid/content/Context;Ljava/lang/Object;Ljava/util/List;)V"
     ));
+    assert!(!photo_branch.contains("->startImageTask("));
+    assert!(photo_branch.contains("return-void"));
 
-    let photo_images = downloader
-        .split_once(".method private static photoImages")
-        .expect("photoImages method")
+    let photos = include_str!(
+        "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokPhotoDownloader.smali"
+    );
+    let post_photos = photos
+        .split_once(".method static postPhotos")
+        .expect("postPhotos method")
         .1
         .split_once(".end method")
-        .expect("photoImages method end")
+        .expect("postPhotos method end")
         .0;
-    assert!(photo_images.contains("\"getPhotoModeImageInfo\""));
-    assert!(photo_images.contains("\"getImageList\""));
-    assert!(photo_images.contains("FoTokMediaDownloader;->bestPhotoImage("));
+    assert!(post_photos.contains("\"getPhotoModeImageInfo\""));
+    assert!(post_photos.contains("\"getImageList\""));
+    let mut candidates = post_photos;
+    for field in [
+        "displayImageNoWatermark",
+        "targetMultiRateImageUrl",
+        "dynamicImage",
+        "thumbnail",
+    ] {
+        candidates = candidates
+            .split_once(field)
+            .expect("ordered photo candidate")
+            .1
+            .split_once("FoTokPhotoDownloader$Photo;->addUrls(")
+            .expect("candidate URLs")
+            .1;
+    }
 
-    let download_photos = downloader
-        .split_once(".method private static downloadPhotos")
-        .expect("downloadPhotos method")
+    let action = include_str!(
+        "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokPhotoDownloadAction.smali"
+    );
+    assert!(action.contains("FoTokPhotoDownloader;->downloadPost("));
+    let download_post = photos
+        .split_once(".method static downloadPost")
+        .expect("downloadPost method")
         .1
         .split_once(".end method")
-        .expect("downloadPhotos method end")
+        .expect("downloadPost method end")
         .0;
-    assert!(download_photos.contains("\"_photo\""));
-    assert!(download_photos.contains("FoTokMediaDownloader;->startImageTask("));
-    assert_eq!(download_photos.matches("FoTokFont;->toast(").count(), 1);
+    assert!(download_post.contains("\"_photo\""));
+    assert!(download_post.contains("FoTokPhotoDownloader;->downloadPhotos("));
+    assert!(!download_post.contains("FoTokFont;->toast("));
 }

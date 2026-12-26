@@ -75,11 +75,20 @@ def migrate(profile, pairs, version, reviewed):
     classes = profile["classes"]
     bundled = json.loads(DEFAULT_PROFILE.read_text(encoding="utf-8"))
     keys = set(bundled["classes"])
+    # TikTok 48.4.2 has a single photo comment handler.
+    if profile["tiktok_version"] == "48.4.2":
+        keys.discard("photo_comment_like_v2")
     legacy = {key for key in keys if not DESCRIPTOR.fullmatch(key)}
     if not isinstance(classes, dict) or set(classes) not in (keys, legacy):
         raise ValueError("source class roles do not match the bundled profile")
     if set(classes) == legacy and profile["tiktok_version"] == bundled["tiktok_version"]:
         classes = {**bundled["classes"], **classes}
+    if version == "48.4.2":
+        classes = classes.copy()
+        classes.pop("photo_comment_like_v2", None)
+        legacy.discard("photo_comment_like_v2")
+    elif "photo_comment_like_v2" not in classes:
+        raise ValueError("target version requires photo_comment_like_v2")
     if not all(
         isinstance(value, str) and DESCRIPTOR.fullmatch(value)
         for value in classes.values()

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 
 use super::transforms::PatchPipeline;
 use super::workspace::{SmaliWorkspace, write_patch_summary};
@@ -104,15 +104,24 @@ fn patch_files_in_parallel(paths: &[PathBuf], dynamic_feature: bool) -> Result<P
                     .join()
                     .map_err(|_| anyhow!("smali patch worker panicked"))?
             })
-            .collect::<Result<Vec<_>>>()
-    })?;
+            .collect::<Vec<_>>()
+    });
 
     let mut combined = PatchStats::default();
+    let mut failures = Vec::new();
     for stats in worker_stats {
+        let stats = match stats {
+            Ok(stats) => stats,
+            Err(error) => {
+                failures.push(format!("{error:#}"));
+                continue;
+            }
+        };
         combined.files_patched += stats.files_patched;
         combined.replacements_made += stats.replacements_made;
         combined.changed_files.extend(stats.changed_files);
     }
+    anyhow::ensure!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(combined)
 }
 
@@ -123,11 +132,16 @@ fn patch_file_chunk(paths: &[PathBuf], dynamic_feature: bool) -> Result<PatchSta
         PatchPipeline::standard()
     };
     let mut stats = PatchStats::default();
+    let mut failures = Vec::new();
     for path in paths {
         let content = fs::read_to_string(path)?;
-        let outcome = pipeline
-            .apply(&content)
-            .with_context(|| path.display().to_string())?;
+        let outcome = match pipeline.apply(&content) {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                failures.push(format!("{}: {error:#}", path.display()));
+                continue;
+            }
+        };
         if outcome.replacements == 0 {
             continue;
         }
@@ -137,6 +151,7 @@ fn patch_file_chunk(paths: &[PathBuf], dynamic_feature: bool) -> Result<PatchSta
         stats.replacements_made += outcome.replacements;
         stats.changed_files.push(path.clone());
     }
+    anyhow::ensure!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(stats)
 }
 

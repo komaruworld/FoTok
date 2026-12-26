@@ -239,6 +239,12 @@ fn patch_media_action_icon_whitelist(content: &str) -> TransformResult<'_> {
 }
 
 fn patch_media_action_class(content: &str) -> TransformResult<'_> {
+    let updated = crate::class_profile::tiktok_version() == "48.4.2";
+    let action = if updated {
+        ".method public final LJIJI(Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;Landroid/content/Context;)V"
+    } else {
+        ".method public final LJIILJJIL(Landroid/content/Context;Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;)V"
+    };
     let hook_signals = [
         ".field public fotokMode:I",
         "FoTokMediaDownloader;->showVideo",
@@ -262,7 +268,7 @@ fn patch_media_action_class(content: &str) -> TransformResult<'_> {
     for signature in [
         ".method public final LJII()I",
         ".method public final LJIIIIZZ()I",
-        ".method public final LJIILJJIL(Landroid/content/Context;Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;)V",
+        action,
         ".method public final LJIJI(Landroid/widget/TextView;)V",
         ".method public final enable()Z",
         ".method public final key()Ljava/lang/String;",
@@ -271,8 +277,10 @@ fn patch_media_action_class(content: &str) -> TransformResult<'_> {
             bail!("media action is missing expected method {signature}");
         }
     }
-    if !content.contains(".field public final LLJJIJI:Lcom/ss/android/ugc/aweme/feed/model/Aweme;")
-    {
+    let aweme = if updated { "LLJJJIL" } else { "LLJJIJI" };
+    if !content.contains(&format!(
+        ".field public final {aweme}:Lcom/ss/android/ugc/aweme/feed/model/Aweme;"
+    )) {
         bail!("media action is missing its Aweme field");
     }
 
@@ -422,7 +430,7 @@ fn patch_media_action_class(content: &str) -> TransformResult<'_> {
     )?;
     patched = inject_method_entry(
         &patched,
-        ".method public final LJIILJJIL(Landroid/content/Context;Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;)V",
+        action,
         r#"    iget v0, p0, LX/0IIu;->fotokMode:I
 
     const/4 v1, 0x1
@@ -513,6 +521,21 @@ fn patch_media_action_class(content: &str) -> TransformResult<'_> {
 .end method"#,
     )?;
 
+    if updated {
+        patched = patched
+            .replace(
+                "LX/0IIu;->LLJJJIL:Ljava/lang/Integer;",
+                "LX/0IIu;->LLJJL:Ljava/lang/Integer;",
+            )
+            .replace(
+                "LX/0IIu;->LLJJIJI:Lcom/ss/android/ugc/aweme/feed/model/Aweme;",
+                "LX/0IIu;->LLJJJIL:Lcom/ss/android/ugc/aweme/feed/model/Aweme;",
+            )
+            .replace(
+                "{p1, v0}, Ldev/fotok/bridge/FoTokMediaDownloader;",
+                "{p2, v0}, Ldev/fotok/bridge/FoTokMediaDownloader;",
+            );
+    }
     Ok((patched.into(), 6))
 }
 
@@ -697,10 +720,21 @@ fn patch_media_share_builder(content: &str) -> TransformResult<'_> {
     return-void
 .end method"#
         .replace("{MEDIA_ACTION_MARKER}", MEDIA_ACTION_MARKER);
-    let patched_download_method = if crate::class_profile::tiktok_version() == "48.0.4" {
+    let patched_download_method = if matches!(
+        crate::class_profile::tiktok_version(),
+        "48.0.4" | "48.4.2"
+    ) {
         patched_download_method.replace(
             "    invoke-static {v0}, LX/08Cc;->LJJIL(Lcom/ss/android/ugc/aweme/feed/model/Aweme;)Z\n\n    move-result v1\n\n    if-nez v1, :fotok_story_media\n\n",
             "",
+        )
+    } else {
+        patched_download_method
+    };
+    let patched_download_method = if crate::class_profile::tiktok_version() == "48.4.2" {
+        patched_download_method.replace(
+            "Lkotlin/jvm/internal/Intrinsics;->LJFF(Ljava/lang/Object;Ljava/lang/Object;)Z",
+            "Lkotlin/jvm/internal/Intrinsics;->LJI(Ljava/lang/Object;Ljava/lang/Object;)Z",
         )
     } else {
         patched_download_method
@@ -747,7 +781,10 @@ fn patch_media_share_builder(content: &str) -> TransformResult<'_> {
 }
 
 fn patch_media_long_press_builder(content: &str) -> TransformResult<'_> {
-    if content.contains(".method public final LIZJ(LX/17Bg;)Ljava/util/List;\n    .registers 31") {
+    if crate::class_profile::tiktok_version() == "48.4.2"
+        || content
+            .contains(".method public final LIZJ(LX/17Bg;)Ljava/util/List;\n    .registers 31")
+    {
         return patch_media_long_press_48(content);
     }
     let menu_call_count = content.matches(MEDIA_LONG_PRESS_MENU_CALL).count();
@@ -967,22 +1004,25 @@ fn patch_media_long_press_48(content: &str) -> TransformResult<'_> {
     if content.contains(MEDIA_LONG_PRESS_MENU_CALL) {
         return Ok((content.into(), 0));
     }
-    let anchor = "    new-instance v2, Ljava/util/ArrayList;\n\n    invoke-direct {v2}, Ljava/util/ArrayList;-><init>()V\n\n    iget-object v1, v0, LX/17TG;->LLJJIJI:Ljava/lang/String;";
-    if content.matches(anchor).count() != 1 {
-        bail!("48.0.4 long-press entry missing");
+    let updated = crate::class_profile::tiktok_version() == "48.4.2";
+    let field = if updated { "LLJJJIL" } else { "LLJJIJI" };
+    let label = if updated { ":goto_347" } else { ":goto_340" };
+    let anchor = "    new-instance v2, Ljava/util/ArrayList;\n\n    invoke-direct {v2}, Ljava/util/ArrayList;-><init>()V\n\n    iget-object v1, v0, LX/17TG;->LLJJIJI:Ljava/lang/String;".replace("LLJJIJI", field);
+    if content.matches(&anchor).count() != 1 {
+        bail!("48.x long-press entry missing");
     }
     let insertion = format!(
         "{anchor}\n\n    move-object/from16 v3, p1\n\n    iget-object v4, v0, LX/17TG;->LL:Lcom/ss/android/ugc/aweme/feed/model/Aweme;\n\n    invoke-static {{v2, v0, v3, v4}}, {MEDIA_LONG_PRESS_MENU_CALL}"
     );
-    let stock = "    :goto_340\n    invoke-virtual {v2, v8}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z";
-    if content.matches(stock).count() != 1 {
-        bail!("48.0.4 stock download insertion missing");
+    let stock = "    :goto_340\n    invoke-virtual {v2, v8}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z".replace(":goto_340", label);
+    if content.matches(&stock).count() != 1 {
+        bail!("48.x stock download insertion missing");
     }
-    let replacement = "    :goto_340\n    iget-object v4, v0, LX/17TG;->LL:Lcom/ss/android/ugc/aweme/feed/model/Aweme;\n\n    if-eqz v4, :fotok_keep_stock_download\n\n    invoke-virtual {v4}, Lcom/ss/android/ugc/aweme/feed/model/Aweme;->getVideo()Lcom/ss/android/ugc/aweme/feed/model/Video;\n\n    move-result-object v4\n\n    if-nez v4, :fotok_download_added\n\n    :fotok_keep_stock_download\n    invoke-virtual {v2, v8}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n\n    :fotok_download_added";
+    let replacement = "    :goto_340\n    iget-object v4, v0, LX/17TG;->LL:Lcom/ss/android/ugc/aweme/feed/model/Aweme;\n\n    if-eqz v4, :fotok_keep_stock_download\n\n    invoke-virtual {v4}, Lcom/ss/android/ugc/aweme/feed/model/Aweme;->getVideo()Lcom/ss/android/ugc/aweme/feed/model/Video;\n\n    move-result-object v4\n\n    if-nez v4, :fotok_download_added\n\n    :fotok_keep_stock_download\n    invoke-virtual {v2, v8}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n\n    :fotok_download_added".replace(":goto_340", label);
     Ok((
         content
-            .replacen(anchor, &insertion, 1)
-            .replacen(stock, replacement, 1)
+            .replacen(&anchor, &insertion, 1)
+            .replacen(&stock, &replacement, 1)
             .into(),
         2,
     ))

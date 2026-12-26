@@ -21,7 +21,8 @@ pub(in crate::smali_patcher) fn patch_fotok_notification_like_lists(
 ) -> TransformResult<'_> {
     if content.starts_with(
         ".class public final Lcom/ss/android/ugc/awemepushlib/manager/MessageShowHandler;",
-    ) && content.contains("LJIJJLI(Landroid/content/Context;LX/1U19;")
+    ) && (content.contains("LJIJJLI(Landroid/content/Context;LX/1U19;")
+        || crate::class_profile::tiktok_version() == "48.4.2")
     {
         return patch_push_display(content);
     }
@@ -79,10 +80,16 @@ pub(in crate::smali_patcher) fn patch_fotok_notification_like_lists(
 }
 
 fn patch_push_display(content: &str) -> TransformResult<'_> {
+    let updated = crate::class_profile::tiktok_version() == "48.4.2";
     let header = ".method public static LJIJJLI(Landroid/content/Context;LX/1U19;ZILandroid/app/Notification;Landroid/graphics/Bitmap;Landroid/graphics/Bitmap;Landroid/content/Intent;LX/1U1W;)Z\n    .registers 29\n";
     let call = "Ldev/fotok/bridge/FoTokNoticeRules;->hidePush(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z";
+    let header = if updated {
+        ".method public static LJIJJLI(Landroid/content/Context;LX/0Bu2;ZILandroid/app/Notification;Landroid/graphics/Bitmap;Landroid/graphics/Bitmap;Landroid/content/Intent;LX/1T4q;)Z\n    .registers 30\n"
+    } else {
+        header
+    };
     let Some((before, tail)) = content.split_once(header) else {
-        bail!("48.0.4 push display signature changed");
+        bail!("push display signature changed");
     };
     let Some((body, _)) = tail.split_once(".end method") else {
         bail!("unterminated push display method");
@@ -90,8 +97,13 @@ fn patch_push_display(content: &str) -> TransformResult<'_> {
     if body.contains(call) {
         return Ok((content.into(), 0));
     }
-    if !body.contains("realNotify") || !body.contains("LIZJ(ILandroid/app/Notification;)V") {
-        bail!("48.0.4 push display path changed");
+    let notify = if updated {
+        "NotificationManager;->notify(Ljava/lang/String;ILandroid/app/Notification;)V"
+    } else {
+        "LIZJ(ILandroid/app/Notification;)V"
+    };
+    if !body.contains("realNotify") || !body.contains(notify) {
+        bail!("push display path changed");
     }
     let guard = format!(
         r#"
@@ -121,6 +133,13 @@ fn patch_push_display(content: &str) -> TransformResult<'_> {
     :fotok_show_push
 "#
     );
+    let guard = if updated {
+        guard
+            .replace("LX/1U19;", "LX/0Bu2;")
+            .replace("LX/1U16;", "LX/1T4M;")
+    } else {
+        guard
+    };
     Ok((format!("{before}{header}{guard}{tail}").into(), 1))
 }
 

@@ -93,14 +93,6 @@ fn build_regex_rules() -> Vec<Rule> {
             "invoke-static {}, Ldev/fotok/bridge/FoTokMock;->getDefaultLocale()Ljava/util/Locale;",
         ),
         Rule::new(
-            r#"invoke-(?:virtual|interface|static)(?:/range)?\s+\{[^}]*\}\s*,\s*Ljava/util/TimeZone;->getDefault\(\)Ljava/util/TimeZone;"#,
-            "invoke-static {}, Ldev/fotok/bridge/FoTokMock;->getDefaultTimeZone()Ljava/util/TimeZone;",
-        ),
-        Rule::new(
-            r#"invoke-(?:virtual|interface|static)(?:/range)?\s+\{([^}]+)\}\s*,\s*Ljava/util/TimeZone;->getID\(\)Ljava/lang/String;"#,
-            "invoke-static {${1}}, Ldev/fotok/bridge/FoTokMock;->getTimeZoneID(Ljava/util/TimeZone;)Ljava/lang/String;",
-        ),
-        Rule::new(
             r#"invoke-(?:virtual|interface|static)(?:/range)?\s+\{[^}]*\}\s*,\s*L[^;]+;->getCurrentRegionCode\([^)]*\)Ljava/lang/String;"#,
             "invoke-static {}, Ldev/fotok/bridge/FoTokMock;->getAppRegionStatic()Ljava/lang/String;",
         ),
@@ -250,6 +242,25 @@ fn build_regex_rules() -> Vec<Rule> {
 #[cfg(test)]
 mod tests {
     use super::apply_regex_rules;
+
+    #[test]
+    fn region_rules_preserve_device_and_explicit_time_zones() {
+        let zones = r#"invoke-static {}, Ljava/util/TimeZone;->getDefault()Ljava/util/TimeZone;
+move-result-object v0
+invoke-virtual {v0}, Ljava/util/TimeZone;->getID()Ljava/lang/String;
+const-string v1, "UTC"
+invoke-static {v1}, Ljava/util/TimeZone;->getTimeZone(Ljava/lang/String;)Ljava/util/TimeZone;
+move-result-object v1
+invoke-virtual/range {v1 .. v1}, Ljava/util/TimeZone;->getID()Ljava/lang/String;"#;
+        let input = format!(
+            "{zones}\ninvoke-static {{}}, Ljava/util/Locale;->getDefault()Ljava/util/Locale;"
+        );
+        let (patched, replacements) = apply_regex_rules(&input);
+
+        assert_eq!(replacements, 1);
+        assert!(patched.starts_with(zones));
+        assert!(patched.ends_with("FoTokMock;->getDefaultLocale()Ljava/util/Locale;"));
+    }
 
     #[test]
     fn image_assignments_are_redirected_to_the_icon_pack_bridge() {

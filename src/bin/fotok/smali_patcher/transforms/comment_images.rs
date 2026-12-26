@@ -51,6 +51,30 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_image_text_bitmap_overlay(
     if content.contains(MARKER) {
         return Ok((content.into(), 0));
     }
+    if crate::class_profile::tiktok_version() == "48.4.2"
+        && content.starts_with(".class public final LX/19pX;")
+    {
+        let cleanup = "    invoke-static {v5}, LX/19pX;->LIZIZ(LX/19ln;)V";
+        let commit = "    :cond_2cb\n    invoke-virtual {v5}, LX/19ln;->LJLJL()Lwu7/a;";
+        let body = content
+            .split_once(".method public final LIZ(LX/19ln;)V")
+            .and_then(|(_, tail)| tail.split_once(".end method"))
+            .map(|(body, _)| body)
+            .unwrap_or_default();
+        let overlay = body
+            .split_once(cleanup)
+            .and_then(|(_, tail)| tail.split_once(commit))
+            .map(|(block, _)| block)
+            .unwrap_or_default();
+        anyhow::ensure!(
+            overlay.contains("\"COMMENT_IMAGE_EDIT_FLATTEN\"")
+                && overlay.contains("\"TEXT_BITMAP\"")
+                && content.matches(cleanup).count() == 1,
+            "unexpected 48.4.2 comment image overlay"
+        );
+        let replacement = format!("{cleanup}\n\n    {MARKER}\n    goto/16 :cond_2cb");
+        return Ok((content.replacen(cleanup, &replacement, 1).into(), 1));
+    }
     if !content.contains("CommentImageEditCompile@17c0.run$2$1")
         || !content.contains("COMMENT_IMAGE_EDIT_FLATTEN")
         || !content.contains("TEXT_BITMAP")

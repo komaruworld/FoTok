@@ -48,7 +48,14 @@ pub(in crate::smali_patcher) fn patch_fotok_message_json_capture(
         let method = method_match.as_str();
         patched.push_str(&content[cursor..method_match.start()]);
 
-        if method.contains("FoTokMessageJson;->remember") {
+        // Sorting revisits the same messages many times. Keep comparison free of archive work.
+        let signature = method
+            .lines()
+            .next()
+            .and_then(|header| header.split_whitespace().last());
+        if signature == Some("compareTo(LX/0BVO;)I")
+            || method.contains("FoTokMessageJson;->remember")
+        {
             patched.push_str(method);
             cursor = method_match.end();
             continue;
@@ -156,8 +163,13 @@ pub(in crate::smali_patcher) fn patch_fotok_deleted_message_recall_row(
         let method = method_match.as_str();
         patched.push_str(&content[cursor..method_match.start()]);
         let header = method.lines().next().unwrap_or_default();
-        let is_target = header.contains(" ur(LX/0BVO;Ljava/lang/String;)V")
-            || header.contains(" wr(LX/0BVO;ZZ)V");
+        let is_target = if crate::class_profile::tiktok_version() == "48.4.2" {
+            header.contains(" ru(LX/0BVO;Ljava/lang/String;)V")
+                || header.contains(" su(LX/0BVO;ZZ)V")
+        } else {
+            header.contains(" ur(LX/0BVO;Ljava/lang/String;)V")
+                || header.contains(" wr(LX/0BVO;ZZ)V")
+        };
         if !is_target {
             patched.push_str(method);
             cursor = method_match.end();

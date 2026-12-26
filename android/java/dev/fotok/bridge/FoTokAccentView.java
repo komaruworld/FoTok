@@ -18,6 +18,8 @@ public final class FoTokAccentView {
     private static final WeakHashMap<View, Integer> layerColors = new WeakHashMap<>();
     private static int likeFrameColor;
     private static Paint likeFramePaint;
+    private static int repostAccent;
+    private static int[] repostColors;
 
     private FoTokAccentView() {}
 
@@ -49,6 +51,35 @@ public final class FoTokAccentView {
     public static int doubleTapLikeColor(View view, int stockColor) {
         int color = FoTokAccent.resolveLikes(view.getContext());
         return color == 0 ? stockColor : color;
+    }
+
+    public static int[] repostGradient(View view, int[] stock) {
+        int accent = FoTokAccent.resolveLikes(view.getContext());
+        if (accent == 0 || stock.length != 3) {
+            return stock;
+        }
+        if (accent != repostAccent) {
+            // The label and arrows stay white even when the user picks a light accent.
+            int fill = accent | Color.BLACK;
+            while (isLightRepostColor(fill)) {
+                fill = shade(fill, 90);
+            }
+            repostColors = new int[] {shade(fill, 88), shade(fill, 96), fill};
+            repostAccent = accent;
+        }
+        return repostColors;
+    }
+
+    private static boolean isLightRepostColor(int color) {
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            return Color.luminance(color) > 0.18f;
+        }
+        return Color.red(color) * 299 + Color.green(color) * 587 + Color.blue(color) * 114 > 116000;
+    }
+
+    private static int shade(int color, int percent) {
+        return Color.rgb(Color.red(color) * percent / 100, Color.green(color) * percent / 100,
+                Color.blue(color) * percent / 100);
     }
 
     public static void applyDoubleTapLikeDrawable(ImageView view) {

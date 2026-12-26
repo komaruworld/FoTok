@@ -365,7 +365,7 @@ pub struct VerifyBuildReport {
     pub accent_main_comment_dex_entry: String,
     pub accent_compact_comment_dex_entry: String,
     pub accent_photo_comment_dex_entry: String,
-    pub accent_photo_comment_v2_dex_entry: String,
+    pub accent_photo_comment_v2_dex_entry: Option<String>,
     pub ws_send_hook_dex_entry: String,
     pub native_library_entry: String,
 }
@@ -727,11 +727,17 @@ fn verify_base_apk<R: Read + Seek>(
         |signal| !signal.bridge_definitions && signal.accent_photo_comment_hook,
         "FoTok current photo-comment accent hook",
     )?;
-    let accent_photo_comment_v2 = exactly_one_signal(
-        &signals,
-        |signal| !signal.bridge_definitions && signal.accent_photo_comment_v2_hook,
-        "FoTok current photo-comment V2 accent hook",
-    )?;
+    let accent_photo_comment_v2 = classes()
+        .photo_comment_like_v2
+        .as_ref()
+        .map(|_| {
+            exactly_one_signal(
+                &signals,
+                |signal| !signal.bridge_definitions && signal.accent_photo_comment_v2_hook,
+                "FoTok current photo-comment V2 accent hook",
+            )
+        })
+        .transpose()?;
     let ws_send = exactly_one_signal(
         &signals,
         |signal| !signal.bridge_definitions && signal.ws_send_hook,
@@ -757,6 +763,13 @@ fn verify_base_apk<R: Read + Seek>(
         |signal| signal.bridge_definitions && signal.sticker_download_bridge_definitions,
         "FoTok sticker-download bridge definitions",
     )?;
+    if crate::class_profile::tiktok_version() == "48.4.2" {
+        exactly_one_signal(
+            &signals,
+            |signal| !signal.bridge_definitions && signal.sticker_popup_hook,
+            "FoTok comment-sticker popup hook",
+        )?;
+    }
     let sticker_download_hook = exactly_one_signal(
         &signals,
         |signal| !signal.bridge_definitions && signal.sticker_download_hook,
@@ -767,6 +780,13 @@ fn verify_base_apk<R: Read + Seek>(
         |signal| signal.bridge_definitions && signal.media_download_bridge_definitions,
         "FoTok media-download bridge definitions",
     )?;
+    if crate::class_profile::tiktok_version() == "48.4.2" {
+        exactly_one_signal(
+            &signals,
+            |signal| !signal.bridge_definitions && signal.media_restore_hook,
+            "FoTok restore filtered share actions",
+        )?;
+    }
     let media_download_hook = exactly_one_signal(
         &signals,
         |signal| !signal.bridge_definitions && signal.media_download_hook,
@@ -890,7 +910,8 @@ fn verify_base_apk<R: Read + Seek>(
         accent_main_comment_dex_entry: accent_main_comment.entry_name.clone(),
         accent_compact_comment_dex_entry: accent_compact_comment.entry_name.clone(),
         accent_photo_comment_dex_entry: accent_photo_comment.entry_name.clone(),
-        accent_photo_comment_v2_dex_entry: accent_photo_comment_v2.entry_name.clone(),
+        accent_photo_comment_v2_dex_entry: accent_photo_comment_v2
+            .map(|signal| signal.entry_name.clone()),
         ws_send_hook_dex_entry: ws_send.entry_name.clone(),
         native_library_entry,
     })
@@ -1158,8 +1179,10 @@ struct DexSignals {
     comment_sticker_quick_save: bool,
     sticker_download_bridge_definitions: bool,
     sticker_download_hook: bool,
+    sticker_popup_hook: bool,
     media_download_bridge_definitions: bool,
     media_download_hook: bool,
+    media_restore_hook: bool,
     media_long_press_hook: bool,
     privacy_bridge_definitions: bool,
     privacy_typing_hook: bool,
@@ -1202,6 +1225,7 @@ struct DexSignals {
 
 impl DexSignals {
     fn scan(entry_name: &str, bytes: &[u8]) -> Self {
+        let updated = crate::class_profile::tiktok_version() == "48.4.2";
         Self {
             entry_name: entry_name.to_string(),
             bridge_definitions: contains_bytes(bytes, b"FoTokSettingsActivity.java")
@@ -1293,12 +1317,22 @@ impl DexSignals {
                 && contains_bytes(bytes, STICKER_MEDIA_CODEC_CLASS)
                 && contains_bytes(bytes, STICKER_MEDIA_MUXER_CLASS)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_VIDEO_STORE_CLASS),
-            sticker_download_hook: contains_bytes(bytes, STICKER_DOWNLOAD_LONG_PRESS_HOST)
-                && contains_bytes(bytes, STICKER_DOWNLOAD_MENU_CLASS)
-                && contains_bytes(bytes, STICKER_DOWNLOAD_APPEND_METHOD)
-                && contains_bytes(bytes, STICKER_DOWNLOAD_QUICK_POPUP_HOST)
+            sticker_popup_hook: contains_bytes(bytes, STICKER_DOWNLOAD_QUICK_POPUP_HOST)
                 && contains_bytes(bytes, STICKER_DOWNLOAD_POPUP_CLASS)
                 && contains_bytes(bytes, STICKER_DOWNLOAD_WRAP_METHOD),
+            sticker_download_hook: contains_bytes(
+                bytes,
+                if updated {
+                    b"CommentLongPressRepository;"
+                } else {
+                    STICKER_DOWNLOAD_LONG_PRESS_HOST
+                },
+            ) && contains_bytes(bytes, STICKER_DOWNLOAD_MENU_CLASS)
+                && contains_bytes(bytes, STICKER_DOWNLOAD_APPEND_METHOD)
+                && (updated
+                    || contains_bytes(bytes, STICKER_DOWNLOAD_QUICK_POPUP_HOST)
+                        && contains_bytes(bytes, STICKER_DOWNLOAD_POPUP_CLASS)
+                        && contains_bytes(bytes, STICKER_DOWNLOAD_WRAP_METHOD)),
             media_download_bridge_definitions: contains_bytes(bytes, MEDIA_DOWNLOAD_VARIANT_CLASS)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_QUALITY_CLICK_CLASS)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_COMPARATOR_CLASS)
@@ -1330,6 +1364,9 @@ impl DexSignals {
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_BEST_STORY_METHOD)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_AVATAR_METHOD)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_AVATAR_ACTIVITY),
+            media_restore_hook: contains_bytes(bytes, MEDIA_DOWNLOAD_SHARE_MODEL_CLASS)
+                && contains_bytes(bytes, MEDIA_DOWNLOAD_SHARE_ACTIONS_CLASS)
+                && contains_bytes(bytes, MEDIA_DOWNLOAD_RESTORE_ACTIONS_METHOD),
             media_download_hook: contains_bytes(bytes, MEDIA_DOWNLOAD_ACTION_HOST_CLASS)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_SHARE_BUILDER_CLASS)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_SHARE_MODEL_CLASS)
@@ -1338,8 +1375,9 @@ impl DexSignals {
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_VIDEO_KEY)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_AUDIO_KEY)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_STORY_KEY)
-                && contains_bytes(bytes, MEDIA_DOWNLOAD_SHARE_ACTIONS_CLASS)
-                && contains_bytes(bytes, MEDIA_DOWNLOAD_RESTORE_ACTIONS_METHOD)
+                && (updated
+                    || (contains_bytes(bytes, MEDIA_DOWNLOAD_SHARE_ACTIONS_CLASS)
+                        && contains_bytes(bytes, MEDIA_DOWNLOAD_RESTORE_ACTIONS_METHOD)))
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_SHARE_WRAPPER_METHOD)
                 && contains_bytes(bytes, MEDIA_DOWNLOADER_CLASS)
                 && contains_bytes(bytes, MEDIA_DOWNLOAD_SHOW_VIDEO_METHOD)
@@ -1379,7 +1417,11 @@ impl DexSignals {
                 && contains_bytes(bytes, PRIVACY_STORY_VIEWS_KEY),
             privacy_typing_hook: has_privacy_guard(
                 bytes,
-                PRIVACY_TYPING_HOST_CLASS,
+                if crate::class_profile::tiktok_version() == "48.4.2" {
+                    b"LX/0eLt;"
+                } else {
+                    PRIVACY_TYPING_HOST_CLASS
+                },
                 PRIVACY_HIDE_TYPING_METHOD,
             ),
             privacy_activity_hook: has_privacy_guard(
@@ -1569,9 +1611,30 @@ impl DexSignals {
                 && contains_bytes(bytes, ACCENT_VIEW_CLASS)
                 && contains_bytes(bytes, ACCENT_LOTTIE_METHOD),
             accent_main_comment_hook: contains_bytes(bytes, classes().comment_like.as_bytes())
-                && contains_bytes(bytes, ACCENT_MAIN_COMMENT_HOST_METHOD)
-                && contains_bytes(bytes, ACCENT_MAIN_COMMENT_ICON_FIELD)
-                && contains_bytes(bytes, ACCENT_MAIN_COMMENT_TEXT_FIELD)
+                && contains_bytes(
+                    bytes,
+                    if updated {
+                        b"LJIIJJI"
+                    } else {
+                        ACCENT_MAIN_COMMENT_HOST_METHOD
+                    },
+                )
+                && contains_bytes(
+                    bytes,
+                    if updated {
+                        b"LLJLLL"
+                    } else {
+                        ACCENT_MAIN_COMMENT_ICON_FIELD
+                    },
+                )
+                && contains_bytes(
+                    bytes,
+                    if updated {
+                        b"LLJZIJLIL"
+                    } else {
+                        ACCENT_MAIN_COMMENT_TEXT_FIELD
+                    },
+                )
                 && contains_bytes(bytes, ACCENT_VIEW_CLASS)
                 && contains_bytes(bytes, ACCENT_MAIN_COMMENT_METHOD),
             accent_compact_comment_hook: contains_bytes(
@@ -1582,10 +1645,18 @@ impl DexSignals {
                 ACCENT_COMPACT_COMMENT_HOST_METHOD,
             ) && contains_bytes(
                 bytes,
-                ACCENT_COMPACT_COMMENT_ICON_FIELD,
+                if updated {
+                    b"LLJJL"
+                } else {
+                    ACCENT_COMPACT_COMMENT_ICON_FIELD
+                },
             ) && contains_bytes(
                 bytes,
-                ACCENT_COMPACT_COMMENT_TEXT_FIELD,
+                if updated {
+                    b"LLJL"
+                } else {
+                    ACCENT_COMPACT_COMMENT_TEXT_FIELD
+                },
             ) && contains_bytes(bytes, ACCENT_VIEW_CLASS)
                 && contains_bytes(bytes, ACCENT_COMPACT_COMMENT_METHOD),
             accent_photo_comment_hook: contains_bytes(
@@ -1593,52 +1664,62 @@ impl DexSignals {
                 classes().photo_comment_like.as_bytes(),
             ) && contains_bytes(
                 bytes,
-                if crate::class_profile::tiktok_version() == "48.0.4" {
+                if crate::class_profile::tiktok_version() == "48.4.2" {
+                    b"Xt"
+                } else if crate::class_profile::tiktok_version() == "48.0.4" {
                     b"or"
                 } else {
                     ACCENT_PHOTO_COMMENT_HOST_METHOD
                 },
             ) && contains_bytes(
                 bytes,
-                if crate::class_profile::tiktok_version() == "48.0.4" {
+                if crate::class_profile::tiktok_version() == "48.4.2" {
+                    b"LLJJJIL"
+                } else if crate::class_profile::tiktok_version() == "48.0.4" {
                     b"LLJJIJI"
                 } else {
                     ACCENT_PHOTO_COMMENT_ICON_FIELD
                 },
             ) && contains_bytes(
                 bytes,
-                if crate::class_profile::tiktok_version() == "48.0.4" {
+                if crate::class_profile::tiktok_version() == "48.4.2" {
+                    b"LLJJJJ"
+                } else if crate::class_profile::tiktok_version() == "48.0.4" {
                     b"LLJJIJIIJIL"
                 } else {
                     ACCENT_PHOTO_COMMENT_TEXT_FIELD
                 },
             ) && contains_bytes(bytes, ACCENT_VIEW_CLASS)
                 && contains_identifier(bytes, ACCENT_PHOTO_COMMENT_METHOD),
-            accent_photo_comment_v2_hook: contains_bytes(
-                bytes,
-                classes().photo_comment_like_v2.as_bytes(),
-            ) && contains_bytes(
-                bytes,
-                if crate::class_profile::tiktok_version() == "48.0.4" {
-                    b"or"
-                } else {
-                    ACCENT_PHOTO_COMMENT_HOST_METHOD
-                },
-            ) && contains_bytes(
-                bytes,
-                if crate::class_profile::tiktok_version() == "48.0.4" {
-                    b"LLJJIJI"
-                } else {
-                    ACCENT_PHOTO_COMMENT_ICON_FIELD
-                },
-            ) && contains_bytes(
-                bytes,
-                if crate::class_profile::tiktok_version() == "48.0.4" {
-                    b"LLJJIJIIJIL"
-                } else {
-                    ACCENT_PHOTO_COMMENT_TEXT_FIELD
-                },
-            ) && contains_bytes(bytes, ACCENT_VIEW_CLASS)
+            accent_photo_comment_v2_hook: classes()
+                .photo_comment_like_v2
+                .as_ref()
+                .is_some_and(|host| contains_bytes(bytes, host.as_bytes()))
+                && contains_bytes(
+                    bytes,
+                    if crate::class_profile::tiktok_version() == "48.0.4" {
+                        b"or"
+                    } else {
+                        ACCENT_PHOTO_COMMENT_HOST_METHOD
+                    },
+                )
+                && contains_bytes(
+                    bytes,
+                    if crate::class_profile::tiktok_version() == "48.0.4" {
+                        b"LLJJIJI"
+                    } else {
+                        ACCENT_PHOTO_COMMENT_ICON_FIELD
+                    },
+                )
+                && contains_bytes(
+                    bytes,
+                    if crate::class_profile::tiktok_version() == "48.0.4" {
+                        b"LLJJIJIIJIL"
+                    } else {
+                        ACCENT_PHOTO_COMMENT_TEXT_FIELD
+                    },
+                )
+                && contains_bytes(bytes, ACCENT_VIEW_CLASS)
                 && contains_bytes(bytes, ACCENT_PHOTO_COMMENT_V2_METHOD),
             ws_send_hook: contains_bytes(bytes, WS_SEND_HOST_CLASS)
                 && contains_bytes(bytes, WS_SEND_HOST_METHOD)
@@ -2509,7 +2590,10 @@ Ldev/fotok/bridge/FoTokNativeJsonActions; appendMessageAction",
         assert_eq!(report.accent_main_comment_dex_entry, "classes2.dex");
         assert_eq!(report.accent_compact_comment_dex_entry, "classes2.dex");
         assert_eq!(report.accent_photo_comment_dex_entry, "classes2.dex");
-        assert_eq!(report.accent_photo_comment_v2_dex_entry, "classes2.dex");
+        assert_eq!(
+            report.accent_photo_comment_v2_dex_entry.as_deref(),
+            Some("classes2.dex")
+        );
         assert_eq!(report.ws_send_hook_dex_entry, "classes2.dex");
         fs::remove_dir_all(temp).ok();
     }

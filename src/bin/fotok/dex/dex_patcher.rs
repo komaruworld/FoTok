@@ -1444,12 +1444,6 @@ fn region_replacement(class: &str, name: &str, descriptor: &str) -> Option<Regio
         ("Ljava/util/Locale;", "getDefault", "()Ljava/util/Locale;") => {
             ("getDefaultLocale", "()Ljava/util/Locale;")
         }
-        ("Ljava/util/TimeZone;", "getDefault", "()Ljava/util/TimeZone;") => {
-            ("getDefaultTimeZone", "()Ljava/util/TimeZone;")
-        }
-        ("Ljava/util/TimeZone;", "getID", "()Ljava/lang/String;") => {
-            ("getTimeZoneID", "(Ljava/util/TimeZone;)Ljava/lang/String;")
-        }
         ("Landroid/telephony/SubscriptionInfo;", "getCountryIso", "()Ljava/lang/String;") => (
             "getSubscriptionCountryIso",
             "(Landroid/telephony/SubscriptionInfo;)Ljava/lang/String;",
@@ -1728,6 +1722,17 @@ mod tests {
         assert_eq!(
             instruction_width_bytes(&sparse, 0).expect("sparse width"),
             12
+        );
+    }
+
+    #[test]
+    fn region_replacement_preserves_time_zone_calls() {
+        let zone = "Ljava/util/TimeZone;";
+        assert!(region_replacement(zone, "getDefault", "()Ljava/util/TimeZone;").is_none());
+        assert!(region_replacement(zone, "getID", "()Ljava/lang/String;").is_none());
+        assert!(
+            region_replacement("Ljava/util/Locale;", "getDefault", "()Ljava/util/Locale;")
+                .is_some()
         );
     }
 

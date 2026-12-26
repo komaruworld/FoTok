@@ -257,7 +257,7 @@
 
     const-string v2, "Скачивание"
 
-    const-string v3, "Качество видео и форматы стикеров"
+    const-string v3, "Папки, качество видео и форматы стикеров"
 
     invoke-static {p0, v2, v3, v10, v0}, Ldev/fotok/bridge/FoTokUi;->actionRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Landroid/view/View$OnClickListener;Z)Landroid/view/View;
 
@@ -363,7 +363,7 @@
 
     const-string v2, "Инфо об устройстве"
 
-    const-string v3, "Модель, Android и версии приложения"
+    const-string v3, "Устройство, версии и настройки FoTok"
 
     invoke-static {p0, v2, v3, v10, v0}, Ldev/fotok/bridge/FoTokUi;->actionRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Landroid/view/View$OnClickListener;Z)Landroid/view/View;
 
@@ -556,6 +556,52 @@
     invoke-static {v7}, Ldev/fotok/bridge/FoTokSectionUi;->content(Landroid/widget/LinearLayout;)Landroid/widget/LinearLayout;
 
     move-result-object v8
+
+    const-string v2, "Папки сохранения"
+
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokUi;->getTextSecondaryColor(Z)I
+
+    move-result v3
+
+    const/16 v4, 0xe
+
+    const/4 v5, 0x1
+
+    invoke-static {p0, v2, v4, v3, v5}, Ldev/fotok/bridge/FoTokUi;->text(Landroid/content/Context;Ljava/lang/String;III)Landroid/widget/TextView;
+
+    move-result-object v10
+
+    invoke-virtual {v8, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    const/16 v4, 0x8
+
+    invoke-static {p0, v8, v4}, Ldev/fotok/bridge/FoTokUi;->addGap(Landroid/content/Context;Landroid/widget/LinearLayout;I)V
+
+    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokSectionUi;->card(Landroid/content/Context;Z)Landroid/widget/LinearLayout;
+
+    move-result-object v9
+
+    const/4 v5, 0x0
+
+    invoke-static {p0, v5, v0}, Ldev/fotok/bridge/FoTokFolderPicker;->row(Landroid/app/Activity;ZZ)Landroid/view/View;
+
+    move-result-object v10
+
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokSectionUi;->addDivider(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
+
+    const/4 v5, 0x1
+
+    invoke-static {p0, v5, v0}, Ldev/fotok/bridge/FoTokFolderPicker;->row(Landroid/app/Activity;ZZ)Landroid/view/View;
+
+    move-result-object v10
+
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    invoke-virtual {v8, v9}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    invoke-static {p0, v8}, Ldev/fotok/bridge/FoTokSectionUi;->addGap(Landroid/content/Context;Landroid/widget/LinearLayout;)V
 
     invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokSectionUi;->card(Landroid/content/Context;Z)Landroid/widget/LinearLayout;
 
@@ -957,6 +1003,8 @@
     move-result-object v10
 
     invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    invoke-static {p0, v9, v0}, Ldev/fotok/bridge/FoTokFeedDate;->addRows(Landroid/app/Activity;Landroid/widget/LinearLayout;Z)V
 
     invoke-virtual {v8, v9}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 

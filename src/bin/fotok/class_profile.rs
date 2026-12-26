@@ -10,12 +10,15 @@ const DEFAULT_PROFILE: &str = include_str!("../../../compat/47.1.3.json");
 
 pub(crate) const STICKER_SHEET_47: (&str, &str) = ("LX/1DNw;", "LX/1DNv;");
 pub(crate) const STICKER_SHEET_48: (&str, &str) = ("LX/17Ot;", "LX/17Oy;");
+pub(crate) const STICKER_SHEET_4842: (&str, &str) = ("LX/18Kc;", "LX/18Kg;");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Profile {
     tiktok_version: String,
     bridge_adapter: Option<String>,
+    #[serde(default)]
+    hooks: BTreeMap<String, String>,
     classes: Classes,
 }
 
@@ -28,7 +31,7 @@ pub(crate) struct Classes {
     pub comment_like: String,
     pub compact_comment_like: String,
     pub photo_comment_like: String,
-    pub photo_comment_like_v2: String,
+    pub photo_comment_like_v2: Option<String>,
     #[serde(flatten)]
     pub template_classes: BTreeMap<String, String>,
 }
@@ -58,6 +61,9 @@ pub(crate) fn tiktok_version() -> &'static str {
 }
 
 pub(crate) fn hook_classes() -> &'static BTreeMap<String, String> {
+    if tiktok_version() == "48.4.2" {
+        return &profile().hooks;
+    }
     static HOOKS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     static EMPTY: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     if tiktok_version() == "48.0.4" {
@@ -102,6 +108,10 @@ fn parse(json: &str) -> Result<Profile> {
         );
     }
     let classes = &profile.classes;
+    ensure!(
+        profile.tiktok_version == "48.4.2" || classes.photo_comment_like_v2.is_some(),
+        "missing photo_comment_like_v2"
+    );
     let mut seen = HashSet::new();
     for descriptor in classes
         .template_classes
@@ -137,11 +147,10 @@ impl Classes {
 
     pub(crate) fn descriptors(&self) -> impl Iterator<Item = &str> {
         self.named_roles()
-            .into_iter()
             .chain(self.template_classes.values().map(String::as_str))
     }
 
-    fn named_roles(&self) -> [&str; 8] {
+    fn named_roles(&self) -> impl Iterator<Item = &str> {
         [
             &self.feed_panel,
             &self.player,
@@ -150,7 +159,42 @@ impl Classes {
             &self.comment_like,
             &self.compact_comment_like,
             &self.photo_comment_like,
-            &self.photo_comment_like_v2,
         ]
+        .into_iter()
+        .map(String::as_str)
+        .chain(self.photo_comment_like_v2.as_deref())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hooks_4842_cover_previous_roles_without_aliases() {
+        let current = parse(include_str!("../../../compat/48.4.2.json")).unwrap();
+        let previous: BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../../../compat/48.0.4/hooks.json")).unwrap();
+        assert!(current.hooks.keys().eq(previous.keys()));
+        let targets: HashSet<_> = current.hooks.values().collect();
+        assert_eq!(targets.len(), current.hooks.len());
+        for (role, target) in current.hooks {
+            if let Some(class) = current.classes.template_classes.get(&role) {
+                assert_eq!(&target, class);
+            }
+        }
+    }
+
+    #[test]
+    fn only_4842_can_omit_the_second_photo_comment_host() {
+        let mut profile: serde_json::Value = serde_json::from_str(DEFAULT_PROFILE).unwrap();
+        profile["classes"]
+            .as_object_mut()
+            .unwrap()
+            .remove("photo_comment_like_v2");
+        for version in ["47.1.3", "48.0.4", "48.4.2"] {
+            profile["tiktok_version"] = version.into();
+            assert_eq!(parse(&profile.to_string()).is_ok(), version == "48.4.2");
+        }
     }
 }

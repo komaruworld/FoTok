@@ -59,6 +59,9 @@ public final class FoTokStickerDownloadTask implements Runnable {
         publish(converted, targetFormat);
         FoTokFont.toast(context, "Стикер сохранён как ." + targetFormat);
         return;
+      } catch (FoTokDownloadFolder.Unavailable error) {
+        FoTokDownloadFolder.showError(context);
+        return;
       } catch (Throwable error) {
         lastError = error;
         Log.w(TAG, "Sticker CDN candidate failed: " + url, error);
@@ -95,6 +98,9 @@ public final class FoTokStickerDownloadTask implements Runnable {
           }
           publish(temporary, format, bounds.outMimeType, "original_");
           FoTokFont.toast(context, "Фото сохранено");
+          return true;
+        } catch (FoTokDownloadFolder.Unavailable error) {
+          FoTokDownloadFolder.showError(context);
           return true;
         } catch (Exception error) {
           Log.w(TAG, "Original photo unavailable; retaining sticker fallback");
@@ -185,7 +191,12 @@ public final class FoTokStickerDownloadTask implements Runnable {
       throws IOException {
     String name =
         "FoTok_sticker_" + kind + sanitizeId(id) + "_" + System.currentTimeMillis() + "." + format;
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    Uri folder = FoTokDownloadFolder.selected(context, FoTokDownloadFolder.STICKERS);
+    if (folder != null) {
+      try (InputStream input = new FileInputStream(source)) {
+        FoTokDownloadFolder.save(context, folder, name, mimeType, input);
+      }
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       publishWithMediaStore(source, name, mimeType, format);
     } else {
       publishLegacy(source, name, mimeType, format);

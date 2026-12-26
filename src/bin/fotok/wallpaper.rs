@@ -9,19 +9,23 @@ pub(crate) struct ColorRole {
 
 // The attribute registry and the Compose palette use the same Tux role names.
 pub(crate) static ROLES: LazyLock<Vec<ColorRole>> = LazyLock::new(|| {
-    let newer = usize::from(crate::class_profile::tiktok_version() == "48.0.4");
+    let (attr, field) = match crate::class_profile::tiktok_version() {
+        "48.4.2" => (3, 7),
+        "48.0.4" => (2, 7),
+        _ => (1, 6),
+    };
     let mut roles = Vec::new();
     for row in include_str!("../../../compat/wallpaper-colors.txt").lines() {
         if row.starts_with('#') || row.is_empty() {
             continue;
         }
         let columns: Vec<_> = row.split_ascii_whitespace().collect();
-        assert_eq!(columns.len(), 7, "invalid wallpaper role: {row}");
+        assert_eq!(columns.len(), 8, "invalid wallpaper role: {row}");
         roles.push(ColorRole {
-            attr: u32::from_str_radix(&columns[1 + newer][2..], 16).unwrap(),
-            light: columns[3],
-            dark: columns[4],
-            field: columns[5 + newer],
+            attr: u32::from_str_radix(&columns[attr][2..], 16).unwrap(),
+            light: columns[4],
+            dark: columns[5],
+            field: columns[field],
         });
     }
     roles.sort_by_key(|r| r.attr);
@@ -42,10 +46,10 @@ pub(crate) fn render_lookup(template: &str) -> String {
             ));
         }
     }
-    let page = if crate::class_profile::tiktok_version() == "48.0.4" {
-        "0x7f0603a3"
-    } else {
-        "0x7f0603a0"
+    let page = match crate::class_profile::tiktok_version() {
+        "48.4.2" => "0x7f0603a6",
+        "48.0.4" => "0x7f0603a3",
+        _ => "0x7f0603a0",
     };
     template
         .replace("# WALLPAPER_CASES", &cases)

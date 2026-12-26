@@ -9,6 +9,26 @@ const TYPING_COROUTINE_MARKER: &str = "# FOTOK_PRIVACY_HIDE_QUEUED_TYPING";
 
 pub(super) fn patch(content: &str) -> Option<TransformResult<'_>> {
     let target = content.lines().find(|line| line.starts_with(".class "))?;
+    if crate::class_profile::tiktok_version() == "48.4.2" {
+        return match target.strip_prefix(".class public final ")? {
+            "LX/0gGv;" => Some(patch_batch_read(content)),
+            "Lcom/ss/android/ugc/profile/platform/base/viewmodel/ProfilePlatformViewModel;" => {
+                Some(views::patch_profile(content))
+            }
+            "LX/0HLi;" => Some(patch_mapped(content, patch_single_read)),
+            "LX/0Mqh;" => Some(patch_mapped(content, patch_legacy_read)),
+            "LX/0eLt;" => Some(patch_typing_coroutine(content)),
+            "LX/0ICx;" => Some(patch_mapped(content, patch_reporter)),
+            "LX/0OhF;" => Some(patch_mapped(content, patch_fetcher)),
+            "Lcom/ss/android/ugc/aweme/im/activity/status/sdk/core/ActivityStatusContainer;" => {
+                Some(patch_mapped(content, patch_service))
+            }
+            "Lcom/ss/android/ugc/aweme/story/api/StoryApi;" => {
+                Some(patch_mapped(content, views::patch_story))
+            }
+            _ => None,
+        };
+    }
     let current = crate::class_profile::tiktok_version() == "48.0.4";
     match target.strip_prefix(".class public final ")? {
         "LX/0H2t;" if current || content.contains(".implements LX/0H2s;") => {
@@ -43,7 +63,8 @@ pub(super) fn patch(content: &str) -> Option<TransformResult<'_>> {
             Some(views::patch_story(content))
         }
         "Lcom/ss/android/ugc/profile/platform/base/viewmodel/ProfilePlatformViewModel;"
-            if content.contains("LX/0OYJ;") =>
+            if content.contains("LX/0OYJ;")
+                || crate::class_profile::tiktok_version() == "48.4.2" =>
         {
             Some(views::patch_profile(content))
         }
@@ -54,6 +75,44 @@ pub(super) fn patch(content: &str) -> Option<TransformResult<'_>> {
         }
         _ => None,
     }
+}
+
+fn patch_mapped(content: &str, patch: fn(&str) -> TransformResult<'_>) -> TransformResult<'_> {
+    let pairs = [
+        ("LX/0CUr;", "LX/0G9R;"),
+        ("LX/0HF6;", "LX/0F0Q;"),
+        ("LX/0HZc;", "LX/0GfU;"),
+        ("LX/0Htt;", "LX/0H2n;"),
+        ("LX/0C7P;->LLJJIJIIJIL(", "LX/0C11;->LLJJJ("),
+        ("LX/0HiV;->LJ(", "LX/0Gem;->LJI("),
+        ("LX/0C7P;", "LX/0C11;"),
+        ("LX/0HcX;", "LX/0Gjl;"),
+        ("LX/0V99;", "LX/0YbD;"),
+        ("LX/0421;", "LX/03CZ;"),
+        ("LX/0ICv;", "LX/0H2s;"),
+        ("LX/0ICx;", "LX/0H2t;"),
+        ("LX/0IH3;", "LX/0IBC;"),
+        ("LX/0IBT;", "LX/0H21;"),
+        ("LX/0HrK;", "LX/0Gn3;"),
+        ("LX/0ICr;", "LX/0H2p;"),
+        ("LX/06Ui;", "LX/074S;"),
+        ("LX/0PYH;", "LX/1Ryt;"),
+    ];
+    let mut normalized = content.to_owned();
+    for (new, old) in pairs {
+        normalized = normalized.replace(new, old);
+    }
+    let restore = |mut text: String| {
+        for (new, old) in pairs {
+            text = text.replace(old, new);
+        }
+        text
+    };
+    if restore(normalized.clone()) != content {
+        bail!("ambiguous 48.4.2 privacy mapping");
+    }
+    let (patched, count) = patch(&normalized)?;
+    Ok((restore(patched.into_owned()).into(), count))
 }
 
 fn patch_typing(content: &str) -> TransformResult<'_> {
@@ -116,7 +175,11 @@ fn patch_typing_coroutine(content: &str) -> TransformResult<'_> {
             ),
         },
         &[(
-            "LX/0F1z;->LIZ(Ljava/lang/String;)V",
+            if crate::class_profile::tiktok_version() == "48.4.2" {
+                "LX/0Fea;->LJIL(Ljava/lang/String;)V"
+            } else {
+                "LX/0F1z;->LIZ(Ljava/lang/String;)V"
+            },
             "typing network sender",
         )],
     )
@@ -312,10 +375,15 @@ fn patch_single_read(content: &str) -> TransformResult<'_> {
 }
 
 fn patch_batch_read(content: &str) -> TransformResult<'_> {
+    let updated = crate::class_profile::tiktok_version() == "48.4.2";
     require_anchor(
         content,
-        "LX/0F0Q;->BATCH_MARK_CONVERSATION_READ:LX/0F0Q;",
-        "48.0.4 batch read command",
+        if updated {
+            "LX/0HF6;->BATCH_MARK_CONVERSATION_READ:LX/0HF6;"
+        } else {
+            "LX/0F0Q;->BATCH_MARK_CONVERSATION_READ:LX/0F0Q;"
+        },
+        "batch read command",
     )?;
     patch_guard(
         content,
@@ -323,7 +391,11 @@ fn patch_batch_read(content: &str) -> TransformResult<'_> {
             bridge_call: READ_BATCH_GUARD_CALL,
             label: READ_BATCH_GUARD_LABEL,
             marker: READ_BATCH_GUARD_MARKER,
-            method_header: ".method public final LIZIZ(Ljava/util/List;LX/03CZ;)Ljava/lang/Object;",
+            method_header: if updated {
+                ".method public final LIZIZ(Ljava/util/List;LX/0421;)Ljava/lang/Object;"
+            } else {
+                ".method public final LIZIZ(Ljava/util/List;LX/03CZ;)Ljava/lang/Object;"
+            },
             expected_total_calls: 1,
             parameter_slots: 3,
             required_locals: 1,
@@ -339,11 +411,19 @@ fn patch_batch_read(content: &str) -> TransformResult<'_> {
         },
         &[
             (
-                "LX/0mQc;->LIZIZ()Lcom/bytedance/im/core/proto/BatchMarkConversationReadRequestBody;",
+                if updated {
+                    "LX/0gGy;->LIZIZ()Lcom/bytedance/im/core/proto/BatchMarkConversationReadRequestBody;"
+                } else {
+                    "LX/0mQc;->LIZIZ()Lcom/bytedance/im/core/proto/BatchMarkConversationReadRequestBody;"
+                },
                 "batch read request",
             ),
             (
-                "LX/0C11;->LLJJJ(LX/0Gjl;ZLX/03CZ;)Ljava/lang/Object;",
+                if updated {
+                    "LX/0C7P;->LLJJIJIIJIL(LX/0HcX;ZLX/0421;)Ljava/lang/Object;"
+                } else {
+                    "LX/0C11;->LLJJJ(LX/0Gjl;ZLX/03CZ;)Ljava/lang/Object;"
+                },
                 "batch read network call",
             ),
         ],

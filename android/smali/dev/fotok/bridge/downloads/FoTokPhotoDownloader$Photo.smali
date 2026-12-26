@@ -59,6 +59,10 @@
 
     .line 524
     :cond_3
+    invoke-virtual {p1}, Ljava/lang/String;->trim()Ljava/lang/String;
+
+    move-result-object p1
+
     invoke-static {p1}, Ldev/fotok/bridge/FoTokPhotoDownloader;->stripUrlKey(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object p1

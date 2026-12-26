@@ -17,7 +17,7 @@ pub(in crate::smali_patcher) fn patch_fotok_tako_feed_icon(content: &str) -> Tra
     }
 
     let method_pattern = Regex::new(
-        r#"(?ms)\.method public final (?:yr|Dr)\(Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;\)Z\n.*?\.end method"#,
+        r#"(?ms)\.method public final (?:yr|Dr|ou)\(Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;\)Z\n.*?\.end method"#,
     )?;
     let Some(method_match) = method_pattern.find(content) else {
         return Ok((content.into(), 0));

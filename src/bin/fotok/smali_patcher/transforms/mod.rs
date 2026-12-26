@@ -11,6 +11,7 @@ mod dynamic_colors;
 mod external_links;
 mod feature_flags;
 mod feed;
+pub(super) mod feed_date;
 mod google_auth;
 mod json_actions;
 mod message_time;
@@ -170,6 +171,10 @@ impl PatchPipeline {
                 "restore own-profile editor navigation",
                 patch_fotok_profile_navigation,
             ),
+            transform(
+                "register native profile statistics",
+                profile::patch_profile_stats,
+            ),
             transform("select Camera2 for recording", patch_fotok_camera_type),
             transform(
                 "apply Camera2 quality to every recorder path",
@@ -253,6 +258,7 @@ impl PatchPipeline {
             transform("filter comment lists", patch_fotok_comment_item_lists),
             transform("format comment timestamps", patch_fotok_comment_timestamps),
             transform("filter feed lists", patch_fotok_feed_aweme_lists),
+            transform("show publication date in For You", feed_date::patch),
             transform(
                 "hide popular search queries",
                 patch_fotok_popular_search_queries,

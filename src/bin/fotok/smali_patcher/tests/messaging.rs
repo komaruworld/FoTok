@@ -45,6 +45,13 @@ fn patch_fotok_profile_uid_copy_action_appends_current_vertical_action() {
     let (patched, replacements) =
         patch_fotok_profile_uid_copy_action(smali).expect("patch profile uid action");
 
+    let updated = smali
+        .replace("Ls8;", "LX/0f9e;")
+        .replace("LLJJIJI", "LLJJJIL");
+    let (new_menu, count) = patch_fotok_profile_uid_copy_action(&updated).unwrap();
+    assert_eq!(count, 1);
+    assert!(new_menu.contains("FoTokCopyUidAction;-><init>"));
+
     assert_eq!(replacements, 1);
     assert!(
         patched.contains("invoke-direct {v0, v7}, Ldev/fotok/bridge/FoTokCopyUidAction;-><init>")
@@ -166,6 +173,34 @@ fn patch_fotok_message_json_capture_remembers_4623_message_models() {
         patch_fotok_message_json_capture(&patched).expect("repatch 46.2.3 message JSON capture");
     assert_eq!(repeated, 0);
     assert_eq!(patched_again, patched);
+}
+
+#[test]
+fn patch_fotok_message_json_capture_skips_message_comparisons() {
+    let smali = r#".class public LX/0BVO;
+.super Ljava/lang/Object;
+
+.method public compareTo(LX/0BVO;)I
+    .registers 3
+
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method public final bind(LX/0BVO;)V
+    .registers 2
+
+    return-void
+.end method
+"#;
+
+    let (patched, replacements) =
+        patch_fotok_message_json_capture(smali).expect("skip message comparison capture");
+
+    assert_eq!(replacements, 1);
+    let (comparison, binding) = patched.split_once(".end method").unwrap();
+    assert_eq!(comparison, smali.split_once(".end method").unwrap().0);
+    assert!(binding.contains("FoTokMessageJson;->remember"));
 }
 
 #[test]

@@ -113,14 +113,26 @@
     return v0
 .end method
 
-.method public static keepClearDisplayOnSwipe(Z)Z
+.method public static clearDisplayLockEnabled()Z
     .registers 2
-
-    if-nez p0, :done
 
     const-string v0, "fotok.playback.clear_display_lock"
 
-    invoke-static {v0, p0}, Ldev/fotok/bridge/FoTokPlayback;->featureEnabled(Ljava/lang/String;Z)Z
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPlayback;->featureEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static keepClearDisplayOnSwipe(Z)Z
+    .registers 1
+
+    if-nez p0, :done
+
+    invoke-static {}, Ldev/fotok/bridge/FoTokPlayback;->clearDisplayLockEnabled()Z
 
     move-result p0
 

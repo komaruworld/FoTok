@@ -925,6 +925,22 @@ pub(in crate::smali_patcher) fn patch_fotok_version_footer(content: &str) -> Tra
 pub(in crate::smali_patcher) fn patch_fotok_compose_version_footer(
     content: &str,
 ) -> TransformResult<'_> {
+    if crate::class_profile::tiktok_version() == "48.4.2"
+        && content.contains(".class public final LX/0l6D;")
+    {
+        let call =
+            "Ldev/fotok/bridge/FoTokVersionText;->append(Ljava/lang/String;)Ljava/lang/String;";
+        if content.contains(call) {
+            return Ok((content.into(), 0));
+        }
+        let anchor = "    check-cast v4, Ljava/lang/String;\n\n    invoke-virtual {v0, v1}, LX/01XG;->LJJJJL(Z)V\n\n    const v5, -0x6815fd56";
+        anyhow::ensure!(
+            content.contains("PackageInfo;->versionCode:I") && content.matches(anchor).count() == 1,
+            "unexpected version footer"
+        );
+        let patched = anchor.replacen("    invoke-virtual", &format!("    invoke-static {{v4}}, {call}\n\n    move-result-object v4\n\n    invoke-virtual"), 1);
+        return Ok((content.replacen(anchor, &patched, 1).into(), 1));
+    }
     if content.contains(".class public final LX/0l6D;") && content.contains("const v7, 0x7f11787d")
     {
         let anchor = "    check-cast v4, Ljava/lang/String;\n\n    invoke-virtual {v0, v1}, LX/01XG;->LJJJJJ(Z)V\n\n    const v5, -0x6815fd56";

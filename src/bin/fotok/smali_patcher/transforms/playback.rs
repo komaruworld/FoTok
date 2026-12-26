@@ -28,23 +28,93 @@ const RESTORE_SPEED_HOOK: &str = "Ldev/fotok/bridge/FoTokPlayback;->getPlaybackS
 const RESTORE_SPEED_MARKER: &str = "# FOTOK_RESTORE_PLAYBACK_SPEED";
 const SPEED_STATE_SOURCE: &str = "\"swipe_up_lock_persist\"";
 const AWEME_DESCRIPTOR: &str = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;";
+const CLEAR_MODE_PANEL: &str =
+    "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;";
+const CLEAR_MODE_FIELD: &str =
+    "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;->LLJJL:Z";
+const KEEP_CLEAR_DISPLAY: &str = "Ldev/fotok/bridge/FoTokPlayback;->keepClearDisplayOnSwipe(Z)Z";
 
 pub(in crate::smali_patcher) fn patch_clear_display_lock(content: &str) -> TransformResult<'_> {
-    // Both supported versions use this field for setSupportSwipeKeepImmersive.
-    // The panel and its swipe listeners read it directly, bypassing the getter.
-    const FIELD: &str =
-        "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;->LLJJL:Z";
-    const HOOK: &str = "Ldev/fotok/bridge/FoTokPlayback;->keepClearDisplayOnSwipe(Z)Z";
-    if !content.contains(FIELD) {
+    if content.starts_with(".class public final LX/0Dqg;")
+        && crate::class_profile::tiktok_version() == "48.4.2"
+    {
+        return patch_clear_swipe_4842(content);
+    }
+    if !content.contains(CLEAR_MODE_FIELD) {
         return Ok((content.into(), 0));
     }
+    let reads = patch_clear_display_reads(content)?;
+    let guarded = super::chain_patch(reads, guard_clear_display_reset)?;
+    super::chain_patch(guarded, patch_selected_clear_display)
+}
 
+fn patch_clear_swipe_4842(content: &str) -> TransformResult<'_> {
+    let field = ".field private fotokKeepClear:Z";
+    let hold = "Ldev/fotok/bridge/FoTokPlayback;->clearDisplayLockEnabled()Z";
+    if content.contains(field) {
+        if content.matches(hold).count() == 1 && content.matches(KEEP_CLEAR_DISPLAY).count() == 1 {
+            return Ok((content.into(), 0));
+        }
+        bail!("partial clear display listener");
+    }
+    let active = "    if-eqz v2, :cond_99";
+    let reset = format!(
+        "    invoke-static {{v5, v6, v4, v4, v0}}, {CLEAR_MODE_PANEL}->lu({CLEAR_MODE_PANEL}LX/04Vl;ZZI)V"
+    );
+    let select = format!("    invoke-virtual {{v0, v1}}, {CLEAR_MODE_PANEL}->Yt(LX/04Vl;)V");
+    let declaration = format!(".field public final synthetic LL:{CLEAR_MODE_PANEL}");
+    for anchor in [active, &reset, &select, &declaration] {
+        if content.matches(anchor).count() != 1 {
+            bail!("unexpected clear display listener: {anchor}");
+        }
+    }
+    // The listener's active-mode branch owns the swipe. Manual exits use the panel directly.
+    let capture = format!(
+        r#"    move-object/from16 v7, p0
+    iput-boolean v4, v7, LX/0Dqg;->fotokKeepClear:Z
+{active}
+    invoke-static {{}}, {hold}
+    move-result v7
+    move-object/from16 v12, p0
+    iput-boolean v7, v12, LX/0Dqg;->fotokKeepClear:Z
+    const/4 v7, 0x0"#
+    );
+    let skip = format!(
+        r#"    move-object/from16 v1, p0
+    iget-boolean v1, v1, LX/0Dqg;->fotokKeepClear:Z
+    if-nez v1, :fotok_clear_kept
+{reset}
+    :fotok_clear_kept"#
+    );
+    let restore = format!(
+        r#"{select}
+    iget-boolean v2, p0, LX/0Dqg;->fotokKeepClear:Z
+    iput-boolean v4, p0, LX/0Dqg;->fotokKeepClear:Z
+    if-eqz v2, :fotok_clear_done
+    if-eqz v1, :fotok_clear_done
+    invoke-static {{v4}}, {KEEP_CLEAR_DISPLAY}
+    move-result v2
+    if-eqz v2, :fotok_clear_done
+    invoke-interface {{v1, v2, v4}}, LX/04Vl;->P(ZZ)V
+    :fotok_clear_done"#
+    );
+    let patched = content
+        .replace(&declaration, &format!("{declaration}\n{field}"))
+        .replace(active, &capture)
+        .replace(&reset, &skip)
+        .replace(&select, &restore);
+    Ok((patched.into(), 3))
+}
+
+fn patch_clear_display_reads(content: &str) -> TransformResult<'_> {
+    // Both supported versions use this field for setSupportSwipeKeepImmersive.
+    // The panel and its swipe listeners read it directly, bypassing the getter.
     let read = Regex::new(&format!(
         r"(?m)^[ \t]*iget-boolean[ \t]+([vp]\d+),[ \t]*[vp]\d+,[ \t]*{}[ \t]*\r?$",
-        regex::escape(FIELD)
+        regex::escape(CLEAR_MODE_FIELD)
     ))?;
     let count = read.find_iter(content).count();
-    let existing = content.matches(HOOK).count();
+    let existing = content.matches(KEEP_CLEAR_DISPLAY).count();
     if existing == count {
         return Ok((content.into(), 0));
     }
@@ -54,11 +124,131 @@ pub(in crate::smali_patcher) fn patch_clear_display_lock(content: &str) -> Trans
     let patched = read.replace_all(content, |captures: &Captures<'_>| {
         let register = &captures[1];
         format!(
-            "{}\n\n    invoke-static {{{register}}}, {HOOK}\n\n    move-result {register}",
+            "{}\n\n    invoke-static {{{register}}}, {KEEP_CLEAR_DISPLAY}\n\n    move-result {register}",
             &captures[0]
         )
     });
     Ok((patched, count))
+}
+
+fn guard_clear_display_reset(content: &str) -> TransformResult<'_> {
+    if !content.contains(" onPageUnSelected(") {
+        return Ok((content.into(), 0));
+    }
+    let unselected =
+        Regex::new(r"(?ms)^\.method[^\n]* onPageUnSelected\(LX/\w+;\)V\r?\n.*?^\.end method")?;
+    let Some(method) = unselected.find(content) else {
+        return Ok((content.into(), 0));
+    };
+    let body = method.as_str();
+    if !body.contains(CLEAR_MODE_FIELD) {
+        return Ok((content.into(), 0));
+    }
+    const ACTIVE: &str = ":fotok_clear_active";
+    const RESET: &str = ":fotok_clear_native_reset";
+    if body.contains(ACTIVE) || body.contains(RESET) {
+        if body.matches(ACTIVE).count() == 2 && body.matches(RESET).count() == 2 {
+            return Ok((content.into(), 0));
+        }
+        bail!("incomplete clear display reset guard");
+    }
+
+    // Both listeners read the panel flag into v3, then query clear mode for
+    // this feed. In normal mode pass the original flag to the cleanup branch.
+    let state = Regex::new(concat!(
+        r"invoke-virtual \{v4, v14\}, (?:LX/08TZ;->LIZJ|LX/07ij;->LIZLLL)\(Ljava/lang/String;\)Z",
+        r"(?:\s+\.line \d+)*\s+move-result v4(?:\s+\.line \d+)*\s+",
+        r"(?P<branch>if-eqz v4, (?P<target>:\w+))"
+    ))?;
+    let Some(check) = state.captures(body) else {
+        bail!("missing feed clear mode state in onPageUnSelected");
+    };
+    let first = format!("\n\n    invoke-static {{v3}}, {KEEP_CLEAR_DISPLAY}\n\n    move-result v3");
+    let last = format!("invoke-static {{v0}}, {KEEP_CLEAR_DISPLAY}\n\n    move-result v0");
+    let branch = check.name("branch").expect("state branch");
+    let before = &body[..branch.start()];
+    let after = &body[branch.end()..];
+    let reset = Regex::new(&format!(
+        r"(?m)^[ \t]*{}(?:\s+\.line \d+)*\s+iget-boolean v0, v[56], {}\s+{}(?:\s+\.line \d+)*\s+if-nez v0,",
+        regex::escape(&check["target"]),
+        regex::escape(CLEAR_MODE_FIELD),
+        regex::escape(&last)
+    ))?;
+    if before.matches(&first).count() != 1
+        || after.matches(&last).count() != 1
+        || !reset.is_match(after)
+    {
+        bail!("unexpected clear display reset sequence");
+    }
+    let before = before.replacen(&first, "", 1);
+    let after = after.replacen(&last, &format!("{last}\n\n    {RESET}"), 1);
+    let patched = format!(
+        "{before}if-nez v4, {ACTIVE}
+    move v0, v3
+    goto/16 {RESET}
+
+    {ACTIVE}{first}{after}"
+    );
+    Ok((replace_method(content, method, &patched).into(), 1))
+}
+
+fn patch_selected_clear_display(content: &str) -> TransformResult<'_> {
+    const HOOK: &str = "Ldev/fotok/bridge/FoTokPlayback;->clearDisplayLockEnabled()Z";
+    const MARKER: &str = "# FOTOK_CLEAR_SELECTED_VIDEO";
+    if !content.contains("\"auto_hold\"") {
+        return Ok((content.into(), 0));
+    }
+    let selected = Regex::new(r"(?ms)^\.method[^\n]* onPageSelected\(I\)V\r?\n.*?^\.end method")?;
+    let Some(method) = selected.find(content) else {
+        return Ok((content.into(), 0));
+    };
+    let body = method.as_str();
+    let Some(start) = body.find("\"auto_hold\"") else {
+        return Ok((content.into(), 0));
+    };
+    if !body[..start].contains(CLEAR_MODE_FIELD) {
+        return Ok((content.into(), 0));
+    }
+
+    // The auto_hold branch already checks for a new, non-ad item and an active
+    // immersive session. Only the initial neighbors got the original hide event.
+    let Some((active, _)) = body[start..].split_once("v8, \"auto_hold\"") else {
+        bail!("missing end of clear display auto_hold branch");
+    };
+    validate_existing_hook(active, MARKER, HOOK, "clear display selection")?;
+    if active.contains(MARKER) {
+        return Ok((content.into(), 0));
+    }
+    let holder_read = Regex::new(concat!(
+        r"(?m)^[ \t]*if-eqz v0, :\w+[ \t]*\r?\n(?:[ \t]*(?:\.line \d+)?[ \t]*\r?\n)*",
+        r"(?P<read>[ \t]*invoke-interface \{v0\}, (?P<holder>LX/\w+;)->getAweme\(\)",
+        r"Lcom/ss/android/ugc/aweme/feed/model/Aweme;)[ \t]*\r?\n",
+        r"(?:[ \t]*(?:\.line \d+)?[ \t]*\r?\n)*[ \t]*move-result-object v7\b"
+    ))?;
+    let Some(site) = holder_read.captures(active) else {
+        bail!("missing selected clear display holder");
+    };
+    let holder = &site["holder"];
+    let hide = match holder {
+        "LX/06k7;" => "Cq", // 47.1.3
+        "LX/03kM;" => "zr", // 48.0.4
+        _ => bail!("unknown clear display holder {holder}"),
+    };
+    // The host overwrites v7 with the item and v8 with the second auto_hold string.
+    let offset = method.start() + start + site.name("read").expect("holder read").start();
+    let mut patched = content.to_owned();
+    let injection = format!(
+        "    {MARKER}
+    invoke-static {{}}, {HOOK}
+    move-result v7
+    if-eqz v7, :fotok_clear_display_done
+    const/4 v8, 0x0
+    invoke-static {{v0, v7, v8}}, {CLEAR_MODE_PANEL}->{hide}({holder}ZZ)V
+    :fotok_clear_display_done
+"
+    );
+    patched.insert_str(offset, &injection);
+    Ok((patched.into(), 1))
 }
 
 pub(in crate::smali_patcher) fn patch_fotok_playback_speed(content: &str) -> TransformResult<'_> {
@@ -323,14 +513,11 @@ fn patch_selected_playback_speed(content: &str) -> TransformResult<'_> {
 }
 
 fn patch_rendered_playback_speed(content: &str) -> TransformResult<'_> {
-    let method_pattern = Regex::new(&format!(
-        concat!(
-            r"(?ms)^\.method public final onRenderFirstFrame\({}\)V",
-            r"[ \t]*\r?\n.*?^\.end method[ \t]*\r?$"
-        ),
-        regex::escape(&classes().first_frame_event)
+    let method_pattern = Regex::new(concat!(
+        r"(?ms)^\.method public final onRenderFirstFrame\((?P<event>LX/[^;\s]+;)\)V",
+        r"[ \t]*\r?\n.*?^\.end method[ \t]*\r?$"
     ))?;
-    let method_matches = method_pattern.find_iter(content).collect::<Vec<_>>();
+    let method_matches = method_pattern.captures_iter(content).collect::<Vec<_>>();
     if method_matches.len() != 1 {
         bail!(
             "playback first-frame callback matched {} methods, expected 1",
@@ -338,7 +525,13 @@ fn patch_rendered_playback_speed(content: &str) -> TransformResult<'_> {
         );
     }
 
-    let method_match = method_matches[0];
+    let callback = &method_matches[0];
+    let event = &callback["event"];
+    if event != classes().first_frame_event {
+        verify_first_frame_event(content, event)?;
+    }
+
+    let method_match = callback.get(0).expect("first-frame callback");
     let method = method_match.as_str();
     let speed_setter = resolve_playback_speed_setter(content)?;
     let setter_call = format!(
@@ -375,6 +568,21 @@ fn patch_rendered_playback_speed(content: &str) -> TransformResult<'_> {
         replace_method(content, method_match, &patched_method).into(),
         1,
     ))
+}
+
+fn verify_first_frame_event(content: &str, event: &str) -> Result<()> {
+    // TikTok also uses the event type in the synthetic listener overload.
+    let synthetic = Regex::new(&format!(
+        concat!(
+            r"(?m)^\.method public final synthetic onRenderFirstFrame",
+            r"\(Ljava/lang/String;{}\)V[ \t]*\r?$"
+        ),
+        regex::escape(event)
+    ))?;
+    if synthetic.find_iter(content).count() != 1 {
+        bail!("playback first-frame event {event} is unconfirmed by the synthetic listener");
+    }
+    Ok(())
 }
 
 fn resolve_playback_speed_setter(content: &str) -> Result<&str> {

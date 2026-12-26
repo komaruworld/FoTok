@@ -264,7 +264,12 @@ fn patch_offline_enum(content: &str) -> TransformResult<'_> {
         bail!("offline enum contains {marker_count} FoTok markers, expected none");
     }
 
-    let array_store_count = content.matches(OFFLINE_ENUM_ARRAY_STORE).count();
+    let array_store = if crate::class_profile::tiktok_version() == "48.4.2" {
+        "    sput-object v1, LX/0dh8;->LLJJJJJIL:[LX/0dh8;"
+    } else {
+        OFFLINE_ENUM_ARRAY_STORE
+    };
+    let array_store_count = content.matches(array_store).count();
     if array_store_count != 1 {
         bail!("offline enum contains {array_store_count} backing-array stores, expected exactly 1");
     }
@@ -277,8 +282,7 @@ fn patch_offline_enum(content: &str) -> TransformResult<'_> {
     if content.matches(OFFLINE_ENUM_ARRAY_INIT).count() != 1 {
         bail!("offline enum is missing the expected eight-entry backing-array allocation");
     }
-    let original_array_stores = content
-        [..content.find(OFFLINE_ENUM_ARRAY_STORE).expect("array store")]
+    let original_array_stores = content[..content.find(array_store).expect("array store")]
         .lines()
         .filter(|line| line.trim_start().starts_with("aput-object ") && line.contains(", v1,"))
         .count();
@@ -286,13 +290,8 @@ fn patch_offline_enum(content: &str) -> TransformResult<'_> {
         bail!("offline enum has {original_array_stores} original entries, expected exactly 8");
     }
 
-    let replacement = format!("{OFFLINE_ENUM_INSERTION}\n{OFFLINE_ENUM_ARRAY_STORE}");
-    Ok((
-        content
-            .replacen(OFFLINE_ENUM_ARRAY_STORE, &replacement, 1)
-            .into(),
-        1,
-    ))
+    let replacement = format!("{OFFLINE_ENUM_INSERTION}\n{array_store}");
+    Ok((content.replacen(array_store, &replacement, 1).into(), 1))
 }
 
 fn migrate_custom_offline_enum(content: &str, marker_count: usize) -> TransformResult<'_> {

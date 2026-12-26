@@ -127,7 +127,7 @@ pub(in crate::smali_patcher) fn patch_fotok_privacy_guards(content: &str) -> Tra
     if let Some(result) = v48::patch(content) {
         return result;
     }
-    if crate::class_profile::tiktok_version() == "48.0.4" {
+    if matches!(crate::class_profile::tiktok_version(), "48.0.4" | "48.4.2") {
         return Ok((content.into(), 0));
     }
     if content.contains(STORY_CLASS) {

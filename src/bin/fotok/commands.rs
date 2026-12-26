@@ -408,10 +408,9 @@ pub fn run(cli: Cli) -> Result<()> {
                 "current photo-comment accent hook DEX: {}",
                 report.accent_photo_comment_dex_entry
             );
-            println!(
-                "current photo-comment V2 accent hook DEX: {}",
-                report.accent_photo_comment_v2_dex_entry
-            );
+            if let Some(entry) = report.accent_photo_comment_v2_dex_entry {
+                println!("current photo-comment V2 accent hook DEX: {entry}");
+            }
             println!(
                 "current WebSocket send hook DEX: {}",
                 report.ws_send_hook_dex_entry

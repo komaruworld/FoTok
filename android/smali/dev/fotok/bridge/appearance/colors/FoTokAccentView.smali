@@ -19,6 +19,10 @@
 
 .field private static likeFramePaint:Landroid/graphics/Paint;
 
+.field private static repostAccent:I
+
+.field private static repostColors:[I
+
 
 # direct methods
 .method static constructor <clinit>()V
@@ -635,6 +639,73 @@
     return-void
 .end method
 
+.method private static isLightRepostColor(I)Z
+    .registers 5
+
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v1, 0x18
+
+    const/4 v2, 0x1
+
+    const/4 v3, 0x0
+
+    if-lt v0, v1, :cond_16
+
+    invoke-static {p0}, Landroid/graphics/Color;->luminance(I)F
+
+    move-result p0
+
+    const v0, 0x3e3851ec
+
+    cmpl-float p0, p0, v0
+
+    if-lez p0, :cond_14
+
+    goto :goto_15
+
+    :cond_14
+    move v2, v3
+
+    :goto_15
+    return v2
+
+    :cond_16
+    invoke-static {p0}, Landroid/graphics/Color;->red(I)I
+
+    move-result v0
+
+    mul-int/lit16 v0, v0, 0x12b
+
+    invoke-static {p0}, Landroid/graphics/Color;->green(I)I
+
+    move-result v1
+
+    mul-int/lit16 v1, v1, 0x24b
+
+    add-int/2addr v0, v1
+
+    invoke-static {p0}, Landroid/graphics/Color;->blue(I)I
+
+    move-result p0
+
+    mul-int/lit8 p0, p0, 0x72
+
+    add-int/2addr v0, p0
+
+    const p0, 0x1c520
+
+    if-le v0, p0, :cond_30
+
+    goto :goto_31
+
+    :cond_30
+    move v2, v3
+
+    :goto_31
+    return v2
+.end method
+
 .method private static optionalColor(Landroid/view/View;Ljava/lang/String;)I
     .registers 4
 
@@ -667,6 +738,116 @@
 
     :goto_17
     return v1
+.end method
+
+.method public static repostGradient(Landroid/view/View;[I)[I
+    .registers 4
+
+    invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
+
+    move-result-object p0
+
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokAccent;->resolveLikes(Landroid/content/Context;)I
+
+    move-result p0
+
+    if-eqz p0, :cond_3a
+
+    array-length v0, p1
+
+    const/4 v1, 0x3
+
+    if-eq v0, v1, :cond_f
+
+    goto :goto_3a
+
+    :cond_f
+    sget p1, Ldev/fotok/bridge/FoTokAccentView;->repostAccent:I
+
+    if-eq p0, p1, :cond_37
+
+    const/high16 p1, -0x1000000
+
+    or-int/2addr p1, p0
+
+    :goto_16
+    invoke-static {p1}, Ldev/fotok/bridge/FoTokAccentView;->isLightRepostColor(I)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_23
+
+    const/16 v0, 0x5a
+
+    invoke-static {p1, v0}, Ldev/fotok/bridge/FoTokAccentView;->shade(II)I
+
+    move-result p1
+
+    goto :goto_16
+
+    :cond_23
+    const/16 v0, 0x58
+
+    invoke-static {p1, v0}, Ldev/fotok/bridge/FoTokAccentView;->shade(II)I
+
+    move-result v0
+
+    const/16 v1, 0x60
+
+    invoke-static {p1, v1}, Ldev/fotok/bridge/FoTokAccentView;->shade(II)I
+
+    move-result v1
+
+    filled-new-array {v0, v1, p1}, [I
+
+    move-result-object p1
+
+    sput-object p1, Ldev/fotok/bridge/FoTokAccentView;->repostColors:[I
+
+    sput p0, Ldev/fotok/bridge/FoTokAccentView;->repostAccent:I
+
+    :cond_37
+    sget-object p0, Ldev/fotok/bridge/FoTokAccentView;->repostColors:[I
+
+    return-object p0
+
+    :cond_3a
+    :goto_3a
+    return-object p1
+.end method
+
+.method private static shade(II)I
+    .registers 4
+
+    invoke-static {p0}, Landroid/graphics/Color;->red(I)I
+
+    move-result v0
+
+    mul-int/2addr v0, p1
+
+    div-int/lit8 v0, v0, 0x64
+
+    invoke-static {p0}, Landroid/graphics/Color;->green(I)I
+
+    move-result v1
+
+    mul-int/2addr v1, p1
+
+    div-int/lit8 v1, v1, 0x64
+
+    invoke-static {p0}, Landroid/graphics/Color;->blue(I)I
+
+    move-result p0
+
+    mul-int/2addr p0, p1
+
+    div-int/lit8 p0, p0, 0x64
+
+    invoke-static {v0, v1, p0}, Landroid/graphics/Color;->rgb(III)I
+
+    move-result p0
+
+    return p0
 .end method
 
 .method public static resolveInboxRowBadgeBackground(Landroid/content/Context;I)I

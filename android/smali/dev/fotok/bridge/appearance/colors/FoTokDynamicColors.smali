@@ -74,11 +74,11 @@
     return v0
 .end method
 
-.method public static applyMusicDetailBackground(Landroid/view/View;)V
+.method public static applyDetailBackground(Landroid/view/View;)V
     .locals 3
     sget-object v0, Ldev/fotok/bridge/FoTokDynamicColors;->resources:Landroid/content/res/Resources;
     if-eqz v0, :done
-    # The transparent music page can sit above a window with the opposite theme.
+    # Transparent music and effect pages can sit above a window with the opposite theme.
     invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
     move-result-object v0
     invoke-static {v0}, Ldev/fotok/bridge/FoTokDynamicColors;->pageColor(Landroid/content/Context;)I

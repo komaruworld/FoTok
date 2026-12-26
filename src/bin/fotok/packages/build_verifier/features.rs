@@ -15,6 +15,18 @@ type Coverage = BTreeMap<&'static str, usize>;
 pub(super) fn verify_bridge(bytes: &[u8]) -> Result<()> {
     let classes = smali::class_sources(bytes)?;
     for descriptor in crate::smali_patcher::bridge_class_descriptors() {
+        if crate::class_profile::tiktok_version() == "48.4.2"
+            && matches!(
+                descriptor.as_str(),
+                "Ldev/fotok/bridge/FoTokSessionExport;" | "Ldev/fotok/bridge/FoTokTokenNotice;"
+            )
+        {
+            ensure!(
+                !classes.contains_key(&descriptor),
+                "unexpected session export {descriptor}"
+            );
+            continue;
+        }
         ensure!(
             classes.contains_key(&descriptor),
             "bridge DEX is missing {descriptor}"

@@ -6,7 +6,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use zip::ZipArchive;
 
-use crate::class_profile::{STICKER_SHEET_47, STICKER_SHEET_48, classes};
+use crate::class_profile::{STICKER_SHEET_47, STICKER_SHEET_48, STICKER_SHEET_4842, classes};
 use crate::dex::dex_patcher::has_region_invokes;
 
 const PLANNER_VERSION: u32 = 1;
@@ -82,6 +82,8 @@ const WATERMARK_MARKERS: &[&[u8]] = &[
 /// Byte markers for smali-only FoTok hooks that are not covered by settings,
 /// watermark, or region-invoke heuristics.
 const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
+    b"/info/assemble/ProfileHeaderInfoComponentV2;",
+    b"/userinfo/container/ProfileHeaderAccountInfoComponent;",
     b"setDiggAnimationListener",
     b"Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;",
     b"LX/0FDU;",
@@ -91,6 +93,8 @@ const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"screenBrightness",
     b"changeBackground isDark: ",
     b"Lcom/ss/android/ugc/aweme/music/v2/MusicDetailFragment;",
+    b"Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailRootFragment;",
+    b"Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailFragment;",
     b"Lcom/ss/android/vesdk/VECameraSettings;",
     b"Lcom/ss/android/ugc/awemepushlib/manager/MessageShowHandler;",
     b"com/ss/android/ugc/aweme/app/host/AwemeHostApplication;",
@@ -103,6 +107,7 @@ const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"com/ss/android/ugc/aweme/feed/assem/tikbot/TakoTrigger;",
     b"com/ss/android/ugc/aweme/feed/assem/tikbot/TakoTriggerRoof;",
     b"com/ss/android/ugc/aweme/feed/assem/digg/VideoDiggAssem;",
+    b"#FF4B80",
     b"com/ss/android/ugc/aweme/feed/assem/avatar/FeedAvatarDefaultAssem;",
     b"LX/0IDY;",
     b"LX/0Icx;",
@@ -110,6 +115,7 @@ const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"LX/0Hno;",
     b"LX/0FQy;",
     b"com/ss/android/ugc/aweme/feed/assem/digg/VideoDiggVM;",
+    b"com/ss/android/ugc/aweme/feed/assem/videoauthorinfo/VideoAuthorInfoVM;",
     b"com/ss/android/ugc/aweme/feed/favorite/VideoFavoriteVM;",
     b"com/ss/android/ugc/aweme/api/brand/likeeffect/LikeEffectServiceImpl;",
     b"com/ss/android/ugc/aweme/story/streaks/StoryStreaksServiceImpl;",
@@ -255,7 +261,7 @@ fn collect_signals(bytes: &[u8]) -> Vec<String> {
         || contains(bytes, b"/im/sticker/api/model/GetStickerSetsResp;")
         || (contains(bytes, COMMENT_STICKER_LONG_PRESS_MARKER)
             && contains(bytes, COMMENT_STICKER_UNSAVE_ACTION_MARKER))
-        || [STICKER_SHEET_47, STICKER_SHEET_48]
+        || [STICKER_SHEET_47, STICKER_SHEET_48, STICKER_SHEET_4842]
             .iter()
             .any(|(class, payload)| {
                 contains(bytes, class.as_bytes()) && contains(bytes, payload.as_bytes())
@@ -329,10 +335,13 @@ fn collect_signals(bytes: &[u8]) -> Vec<String> {
         profile.comment_like.as_bytes(),
         profile.compact_comment_like.as_bytes(),
         profile.photo_comment_like.as_bytes(),
-        profile.photo_comment_like_v2.as_bytes(),
         profile.resolve("Ls8;").as_bytes(),
     ];
     if contains_any(bytes, FOTOK_HOOK_MARKERS)
+        || profile
+            .photo_comment_like_v2
+            .as_ref()
+            .is_some_and(|host| contains_any(bytes, &[host.as_bytes()]))
         || contains_any(bytes, &profile_hook_hosts)
         || crate::class_profile::hook_classes()
             .values()
@@ -586,6 +595,7 @@ LX/0COr;",
     #[test]
     fn scan_signals_include_current_accent_hosts() {
         for descriptor in [
+            b"#FF4B80".as_slice(),
             b"LX/09TD;".as_slice(),
             b"LX/0H5B;".as_slice(),
             b"LX/1KbD;".as_slice(),

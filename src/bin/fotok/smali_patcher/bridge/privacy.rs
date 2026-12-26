@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 // Class migration alone cannot update obfuscated member names. These contracts
-// were checked against the 48.0.4 interfaces, before rendering class descriptors.
+// are applied before rendering class descriptors.
 pub(super) fn render<'a>(
     name: &str,
     content: &'a str,
@@ -11,16 +11,18 @@ pub(super) fn render<'a>(
     if !matches!(
         name,
         "FoTokPrivacyToggleClick.smali" | "FoTokPrivacyReciprocal.smali"
-    ) || classes
-        .get("LX/0CI8;")
-        .is_none_or(|class| class != "LX/0GeJ;")
-    {
+    ) {
         return Cow::Borrowed(content);
     }
-    Cow::Owned(content
+    let active_status = match classes.get("LX/0CI8;").map(String::as_str) {
+        Some("LX/0GeJ;") => "LJIIL",
+        Some("LX/0HhN;") => "LJIIJJI",
+        _ => return Cow::Borrowed(content),
+    };
+    let rendered = content
         .replace(
             "Lcom/ss/android/ugc/aweme/im/saas/api/activestatus/IMSaasActiveStatusApi;->LJI()LX/0CI8;",
-            "Lcom/ss/android/ugc/aweme/im/saas/api/activestatus/IMSaasActiveStatusApi;->LJIIL()LX/0CI8;",
+            &format!("Lcom/ss/android/ugc/aweme/im/saas/api/activestatus/IMSaasActiveStatusApi;->{active_status}()LX/0CI8;"),
         )
         .replace("LX/0CI8;->LJI()LX/0O9f;", "LX/0CI8;->LJIIIIZZ()LX/0O9f;")
         .replace(
@@ -30,7 +32,14 @@ pub(super) fn render<'a>(
         .replace(
             "Lcom/ss/android/ugc/aweme/im/saas/host/api/feature/privacy/PrivacySettingsFeature;->LJIJJLI()Ljava/lang/Boolean;",
             "Lcom/ss/android/ugc/aweme/im/saas/host/api/feature/privacy/PrivacySettingsFeature;->LJJII()Ljava/lang/Boolean;",
-        ))
+        );
+    if active_status == "LJIIJJI" {
+        return Cow::Owned(rendered.replace(
+            "PrivacySettingsFeature;->LJIIIZ(Ljava/lang/String;I",
+            "PrivacySettingsFeature;->LJIJJLI(Ljava/lang/String;I",
+        ));
+    }
+    Cow::Owned(rendered)
 }
 
 #[cfg(test)]

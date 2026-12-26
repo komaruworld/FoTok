@@ -1,6 +1,44 @@
 use super::*;
 
 #[test]
+fn repost_gradient_only_tints_the_animated_fill() {
+    let source = r##".class public final LX/0AhH;
+.super Landroid/view/View;
+.method public constructor <init>(Landroid/content/Context;Landroid/util/AttributeSet;)V
+    const-string v0, "#FE2C55"
+    const-string v0, "#FF3353"
+    const-string v0, "#FF4B80"
+.end method
+.method public final onDraw(Landroid/graphics/Canvas;)V
+    .registers 23
+    move-object/from16 v1, p0
+    iget-object v12, v1, LX/0AhH;->LLJJIJIIJIL:[I
+    iget-object v13, v1, LX/0AhH;->LLJJIJIL:[F
+    invoke-direct/range {v7 .. v14}, Landroid/graphics/LinearGradient;-><init>(FFFF[I[FLandroid/graphics/Shader$TileMode;)V
+    invoke-direct {v1, v0}, LX/0AhH;->setDstIn(Landroid/graphics/Paint;)V
+    iget-object v2, v1, LX/0AhH;->LLJJJ:[I
+    invoke-direct/range {v13 .. v20}, Landroid/graphics/LinearGradient;-><init>(FFFF[I[FLandroid/graphics/Shader$TileMode;)V
+.end method
+"##;
+    let (patched, count) = patch_fotok_like_lottie_animation(source).unwrap();
+    assert_eq!(count, 1);
+    let hook = "\n\n    invoke-static {v1, v12}, Ldev/fotok/bridge/FoTokAccentView;->repostGradient(Landroid/view/View;[I)[I\n\n    move-result-object v12";
+    assert_eq!(
+        patched,
+        source.replace("LLJJIJIIJIL:[I", &format!("LLJJIJIIJIL:[I{hook}"))
+    );
+    assert_eq!(patch_fotok_like_lottie_animation(&patched).unwrap().1, 0);
+    for other in [
+        source.replace("#FF3353", "#123456"),
+        source.replace("setDstIn", "anotherShader"),
+        source.replace("v7 .. v14", "v8 .. v15"),
+        source.replace("LLJJIJIIJIL:[I", "LLJJIJIIJIL:[F"),
+    ] {
+        assert_eq!(patch_fotok_like_lottie_animation(&other).unwrap().1, 0);
+    }
+}
+
+#[test]
 fn window_brightness_only_redirects_android_field_writes() {
     let field = "Landroid/view/WindowManager$LayoutParams;->screenBrightness:F";
     let read = format!("    iget v2, v1, {field}");

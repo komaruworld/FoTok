@@ -1905,7 +1905,7 @@
     # Item: Инфо об устройстве
     const-string v2, "\u0418\u043d\u0444\u043e \u043e\u0431 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0435"
 
-    const-string v3, "\u041c\u043e\u0434\u0435\u043b\u044c, Android \u0438 \u0432\u0435\u0440\u0441\u0438\u0438 \u043f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u044f"
+    const-string v3, "Устройство, версии и настройки FoTok"
 
     new-instance v4, Ldev/fotok/bridge/FoTokDeviceInfoClick;
 

@@ -56,10 +56,12 @@ pub(in crate::smali_patcher) fn patch_fotok_profile_uid_copy_action(
     let start = group.get(0).expect("vertical menu group").start();
     let method_start = content[..start].rfind("\n.method ").unwrap_or(0);
     let method = &content[method_start..start];
-    let user_load = format!(
-        "    iget-object v7, v4, {class}->LLJJIJI:Lcom/ss/android/ugc/aweme/im/contacts/api/model/IMUser;"
-    );
-    if !method.contains(&user_load)
+    let loads_user = ["LLJJIJI", "LLJJJIL"].iter().any(|field| {
+        method.contains(&format!(
+            "    iget-object v7, v4, {class}->{field}:Lcom/ss/android/ugc/aweme/im/contacts/api/model/IMUser;"
+        ))
+    });
+    if !loads_user
         || !method.contains("invoke-virtual {v7}, Lcom/ss/android/ugc/aweme/im/common/model/BaseContact;->getUid()Ljava/lang/String;")
     {
         return Ok((content.into(), 0));

@@ -30,6 +30,99 @@ fn clear_display_lock_wraps_panel_and_listener_reads_once() {
 }
 
 #[test]
+fn clear_display_lock_preserves_native_reset_outside_clear_mode() {
+    let panel = "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;";
+    let hook = "Ldev/fotok/bridge/FoTokPlayback;->keepClearDisplayOnSwipe(Z)Z";
+    for (holder, owner, state) in [
+        ("LX/06k7;", "v5", "LX/08TZ;->LIZJ"),
+        ("LX/03kM;", "v6", "LX/07ij;->LIZLLL"),
+    ] {
+        let source = format!(
+            r#".method public final onPageUnSelected({holder})V
+    .registers 40
+    iget-boolean v3, {owner}, {panel}->LLJJL:Z
+    invoke-virtual {{v4, v14}}, {state}(Ljava/lang/String;)Z
+    move-result v4
+    if-eqz v4, :reset
+    invoke-static {{v3}}, LX/Feed;->recordSwipe(Z)V
+    :reset
+    iget-boolean v0, {owner}, {panel}->LLJJL:Z
+    if-nez v0, :done
+    invoke-static {{v9}}, LX/Feed;->restore({holder})V
+    :done
+    return-void
+.end method"#
+        );
+        let (patched, count) = patch_clear_display_lock(&source).unwrap();
+        assert_eq!(count, 3);
+        let (normal, active) = patched.split_once("\n    :fotok_clear_active\n").unwrap();
+        assert!(!normal.contains(hook));
+        assert!(normal.trim_end().ends_with(
+            "if-nez v4, :fotok_clear_active\n    move v0, v3\n    goto/16 :fotok_clear_native_reset"
+        ));
+        let (locked, native) = active
+            .split_once("\n    :fotok_clear_native_reset\n")
+            .unwrap();
+        assert_eq!(locked.matches(hook).count(), 2);
+        assert!(
+            native.starts_with("    if-nez v0, :done\n    invoke-static {v9}, LX/Feed;->restore")
+        );
+        assert_eq!(patch_clear_display_lock(&patched).unwrap().1, 0);
+        assert!(patch_clear_display_lock(&source.replace(state, "LX/Other;->read")).is_err());
+        assert!(patch_clear_display_lock(&source.replace("if-nez v0", "if-eqz v0")).is_err());
+    }
+}
+
+#[test]
+fn clear_display_lock_reapplies_to_the_selected_holder_only_in_active_mode() {
+    let panel = "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;";
+    let hook = "Ldev/fotok/bridge/FoTokPlayback;->clearDisplayLockEnabled()Z";
+    for (holder, hide) in [("LX/06k7;", "Cq"), ("LX/03kM;", "zr")] {
+        let source = format!(
+            r#".method public final onPageSelected(I)V
+    .registers 15
+    invoke-interface {{v0}}, {holder}->getAweme()Lcom/ss/android/ugc/aweme/feed/model/Aweme;
+    move-result-object v3
+    iget-boolean v0, v2, {panel}->LLJJL:Z
+    if-eqz v0, :done
+    invoke-virtual {{v2, v0}}, LX/State;->isImmersive(Ljava/lang/String;)Z
+    move-result v0
+    if-eqz v0, :done
+    const-string v6, "auto_hold"
+    invoke-interface {{v0}}, LX/Pager;->current(){holder}
+    move-result-object v0
+    if-eqz v0, :missing
+    .line 99
+    invoke-interface {{v0}}, {holder}->getAweme()Lcom/ss/android/ugc/aweme/feed/model/Aweme;
+    move-result-object v7
+    const-string v8, "auto_hold"
+    :missing
+    :done
+    return-void
+.end method"#
+        );
+        let (patched, count) = patch_clear_display_lock(&source).unwrap();
+        assert_eq!(count, 2);
+        assert_eq!(patched.matches(hook).count(), 1);
+        assert!(patched.contains(&format!(
+            r#"if-eqz v0, :missing
+    .line 99
+    # FOTOK_CLEAR_SELECTED_VIDEO
+    invoke-static {{}}, {hook}
+    move-result v7
+    if-eqz v7, :fotok_clear_display_done
+    const/4 v8, 0x0
+    invoke-static {{v0, v7, v8}}, {panel}->{hide}({holder}ZZ)V
+    :fotok_clear_display_done
+    invoke-interface {{v0}}, {holder}->getAweme()"#
+        )));
+        assert_eq!(patch_clear_display_lock(&patched).unwrap().1, 0);
+        assert!(patch_clear_display_lock(&patched.replace(hook, "LX/Other;->read()Z")).is_err());
+        assert!(patch_clear_display_lock(&source.replace(holder, "LX/Unknown;")).is_err());
+    }
+}
+
+#[test]
 fn playback_speed_inherits_remembered_speed_only_for_a_different_item() {
     let getter = |name, field| {
         format!(
@@ -197,6 +290,43 @@ fn playback_speed_restores_speed_before_first_frame_body() {
         patch_fotok_playback_speed(&patched).expect("repatch restored playback speed");
     assert_eq!(second_replacements, 0);
     assert_eq!(patched_again, patched);
+}
+
+#[test]
+fn playback_speed_restores_speed_with_renamed_first_frame_event() {
+    let smali = PLAYBACK_CONTROLLER_SMALI
+        .replace("LX/09dX;", "LX/09WE;")
+        .replace("LJJIJLIJ", "LIZ");
+    let (patched, replacements) =
+        patch_fotok_playback_speed(&smali).expect("patch renamed first-frame event");
+    assert_eq!(replacements, 1);
+    let (callback, synthetic) = patched
+        .split_once(".method public final synthetic")
+        .unwrap();
+    assert!(callback.contains("onRenderFirstFrame(LX/09WE;)V"));
+    assert!(callback.contains("PlayerController;->LIZ(F)V"));
+    assert!(!synthetic.contains("FoTokPlayback;"));
+    let (repatched, replacements) =
+        patch_fotok_playback_speed(&patched).expect("repatch renamed first-frame event");
+    assert_eq!(replacements, 0);
+    assert_eq!(repatched, patched);
+}
+
+#[test]
+fn playback_speed_rejects_unconfirmed_or_ambiguous_first_frame_event() {
+    let unconfirmed = PLAYBACK_CONTROLLER_SMALI.replacen(
+        "onRenderFirstFrame(LX/09dX;)V",
+        "onRenderFirstFrame(LX/09WE;)V",
+        1,
+    );
+    let error = patch_fotok_playback_speed(&unconfirmed).expect_err("reject unconfirmed event");
+    assert!(error.to_string().contains("unconfirmed"));
+
+    let ambiguous = format!(
+        "{PLAYBACK_CONTROLLER_SMALI}\n.method public final onRenderFirstFrame(LX/09WE;)V\n    .locals 0\n    return-void\n.end method\n"
+    );
+    let error = patch_fotok_playback_speed(&ambiguous).expect_err("reject ambiguous callbacks");
+    assert!(error.to_string().contains("matched 2 methods"));
 }
 
 #[test]

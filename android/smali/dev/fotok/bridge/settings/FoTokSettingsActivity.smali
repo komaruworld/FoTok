@@ -276,6 +276,8 @@
 
     invoke-super {p0, p1, p2, p3}, Landroid/app/Activity;->onActivityResult(IILandroid/content/Intent;)V
 
+    invoke-static {p0, p1, p2, p3}, Ldev/fotok/bridge/FoTokFolderPicker;->onResult(Landroid/app/Activity;IILandroid/content/Intent;)V
+
     const/16 v0, 0x10de
 
     if-ne p1, v0, :done

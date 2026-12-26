@@ -9,6 +9,7 @@ from pathlib import Path
 LAYOUTS = {
     "47.1.3": ("res/b/b_k.xml", 0x7F0A8893, 0x7F0603CE),
     "48.0.4": ("res/b/b9m.xml", 0x7F0A89BC, 0x7F0603D1),
+    "48.4.2": ("res/b/buw.xml", 0x7F0A8605, 0x7F0603D4),
 }
 
 

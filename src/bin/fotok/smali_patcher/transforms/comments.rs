@@ -291,6 +291,15 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_timestamps(
                 regex::escape(method)
             ))
         };
+        let stock = if crate::class_profile::tiktok_version() == "48.4.2" {
+            let (owner, method) = stock.split_once("->").expect("timestamp method");
+            format!(
+                "{}->{method}",
+                crate::class_profile::classes().resolve(owner)
+            )
+        } else {
+            stock.to_string()
+        };
         let original = call(&format!("{stock}{descriptor}"))?;
         let count = original.find_iter(&patched).count();
         let installed = call(&target)?.find_iter(&patched).count();
@@ -317,7 +326,8 @@ pub(in crate::smali_patcher) fn patch_comment_timestamp_layout(
     content: &str,
 ) -> TransformResult<'_> {
     const SET_LAYOUT_TEXT: &str = "Ldev/fotok/bridge/FoTokCommentTimeLayout;->setText(Landroid/widget/TextView;Ljava/lang/CharSequence;)V";
-    let methods = Regex::new(r"(?ms)^\.method public (?:U8|d9)\(IZ\)V[^\n]*\n.*?^\.end method")?;
+    let methods =
+        Regex::new(r"(?ms)^\.method public (?:(?:U8|d9)|final u9)\(IZ\)V[^\n]*\n.*?^\.end method")?;
     let Some(method) = methods.find_iter(content).find(|method| {
         method
             .as_str()
@@ -330,9 +340,14 @@ pub(in crate::smali_patcher) fn patch_comment_timestamp_layout(
     )?;
     let original = set_text.find_iter(method.as_str()).count();
     let installed = method.as_str().matches(SET_LAYOUT_TEXT).count();
+    let expected = if method.as_str().starts_with(".method public final u9(") {
+        1
+    } else {
+        2
+    };
     anyhow::ensure!(
-        original + installed == 2,
-        "expected two comment date views, found {}",
+        original + installed == expected,
+        "expected {expected} comment date views, found {}",
         original + installed
     );
     if original == 0 {

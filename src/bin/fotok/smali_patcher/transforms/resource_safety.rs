@@ -11,6 +11,7 @@ pub(in crate::smali_patcher) fn patch_fotok_missing_inner_push_string(
         .lines()
         .find(|line| line.starts_with(".class "))
         .and_then(|line| line.split_whitespace().last());
+    let updated = crate::class_profile::tiktok_version() == "48.4.2";
     if !matches!(owner, Some("LX/0FDU;" | "LX/0ICi;")) {
         return Ok((content.into(), 0));
     }
@@ -19,7 +20,7 @@ pub(in crate::smali_patcher) fn patch_fotok_missing_inner_push_string(
     // Keep the original argument registers: neither path has a safe scratch register.
     let get_string_pattern = Regex::new(concat!(
         r"(?m)(?P<prefix>^[ \t]*const[ \t]+(?P<id>[vp]\d+),[ \t]*",
-        r"(?:0x7f118e1f|0x7f11440b)[ \t]*(?:#[^\n]*)?\n",
+        r"(?P<resource>0x7f118e1f|0x7f11440b|0x7f11453f)[ \t]*(?:#[^\n]*)?\n",
         r"(?:(?:[ \t]*|[ \t]*\.line[^\n]*)\n)*)",
         r"(?P<indent>[ \t]*)invoke-virtual[ \t]+\{(?P<context>[vp]\d+),[ \t]*",
         r"(?P<invoke_id>[vp]\d+)\},[ \t]*",
@@ -27,7 +28,7 @@ pub(in crate::smali_patcher) fn patch_fotok_missing_inner_push_string(
     ))?;
     let mut replacements = 0;
     let patched = get_string_pattern.replace_all(content, |captures: &regex::Captures<'_>| {
-        if captures["id"] != captures["invoke_id"] {
+        if captures["id"] != captures["invoke_id"] || updated != (&captures["resource"] == "0x7f11453f") {
             return captures[0].to_owned();
         }
         replacements += 1;

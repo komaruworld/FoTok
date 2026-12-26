@@ -115,15 +115,22 @@ fn patch_dir_writes_section_navigation_and_grouped_settings() {
         .1;
     assert!(lock_setting.trim_start().starts_with("const/4 v5, 0x0"));
     let playback = fs::read_to_string(bridge_dir.join("FoTokPlayback.smali")).unwrap();
+    let enabled = smali_method(
+        &playback,
+        ".method public static clearDisplayLockEnabled()Z",
+    );
+    assert!(enabled.contains("const-string v0, \"fotok.playback.clear_display_lock\""));
+    assert!(enabled.contains("const/4 v1, 0x0"));
+    assert!(
+        enabled
+            .contains("invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokPlayback;->featureEnabled")
+    );
     let lock = smali_method(
         &playback,
         ".method public static keepClearDisplayOnSwipe(Z)Z",
     );
     assert!(lock.contains("if-nez p0, :done"));
-    assert!(lock.contains("const-string v0, \"fotok.playback.clear_display_lock\""));
-    assert!(
-        lock.contains("invoke-static {v0, p0}, Ldev/fotok/bridge/FoTokPlayback;->featureEnabled")
-    );
+    assert!(lock.contains("FoTokPlayback;->clearDisplayLockEnabled()Z"));
     assert!(lock.contains(":done\n    return p0"));
 
     let messages_page = smali_method(&section_ui, ".method public static messagesPage");
@@ -156,7 +163,13 @@ fn patch_dir_writes_section_navigation_and_grouped_settings() {
     assert!(!comment_filter_ui.contains("fotok.comment_sticker"));
 
     let downloads_page = smali_method(&section_ui, ".method public static downloadsPage");
-    assert!(downloads_page.contains("fotok.download.ask_quality"));
+    let (folders, _) = downloads_page
+        .split_once("fotok.download.ask_quality")
+        .unwrap();
+    assert_eq!(folders.matches("FoTokFolderPicker;->row(").count(), 2);
+    let result = smali_method(&activity, ".method protected onActivityResult");
+    assert!(result.contains("FoTokFolderPicker;->onResult("));
+    assert!(result.contains("FoTokFont;->saveFromResult("));
     assert_eq!(section_ui.matches("fotok.download.ask_quality").count(), 1);
 
     let general_page = smali_method(&section_ui, ".method public static generalPage");

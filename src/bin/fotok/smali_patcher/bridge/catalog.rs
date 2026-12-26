@@ -88,24 +88,6 @@ const FOTOK_MOCK_SMALI: &str = r#".class public Ldev/fotok/bridge/FoTokMock;
     return-object v0
 .end method
 
-.method public static getDefaultTimeZone()Ljava/util/TimeZone;
-    .registers 2
-    const-string v0, "time_zone"
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokRegion;->value(Ljava/lang/String;)Ljava/lang/String;
-    move-result-object v0
-    invoke-static {v0}, Ljava/util/TimeZone;->getTimeZone(Ljava/lang/String;)Ljava/util/TimeZone;
-    move-result-object v0
-    return-object v0
-.end method
-
-.method public static getTimeZoneID(Ljava/util/TimeZone;)Ljava/lang/String;
-    .registers 2
-    const-string v0, "time_zone"
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokRegion;->value(Ljava/lang/String;)Ljava/lang/String;
-    move-result-object v0
-    return-object v0
-.end method
-
 .method public static getAppRegion(Ljava/lang/Object;)Ljava/lang/String;
     .registers 2
     const-string v0, "country_iso"
@@ -967,6 +949,12 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ("FoTokCrashHandler.smali", FOTOK_CRASH_HANDLER_SMALI),
     ("FoTokResources.smali", FOTOK_RESOURCES_SMALI),
     ("FoTokInitProvider.smali", FOTOK_INIT_PROVIDER_SMALI),
+    (
+        "FoTokSettingsSnapshot.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/startup/FoTokSettingsSnapshot.smali"
+        ),
+    ),
     ("FoTokViewInspector.smali", FOTOK_VIEW_INSPECTOR_SMALI),
     (
         "FoTokViewInspectorTouch.smali",
@@ -1087,6 +1075,36 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
         "FoTokStickerOriginal.smali",
         include_str!(
             "../../../../../android/smali/dev/fotok/bridge/stickers/FoTokStickerOriginal.smali"
+        ),
+    ),
+    (
+        "FoTokDownloadFolder.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokDownloadFolder.smali"
+        ),
+    ),
+    (
+        "FoTokDownloadFolder$Unavailable.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokDownloadFolder$Unavailable.smali"
+        ),
+    ),
+    (
+        "FoTokFolderPicker.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokFolderPicker.smali"
+        ),
+    ),
+    (
+        "FoTokFolderPicker$1.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokFolderPicker$1.smali"
+        ),
+    ),
+    (
+        "FoTokFolderPicker$1$1.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/downloads/FoTokFolderPicker$1$1.smali"
         ),
     ),
     ("FoTokPhotoDownloader.smali", FOTOK_PHOTO_DOWNLOADER_SMALI),
@@ -1256,6 +1274,10 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
         FOTOK_COMMENT_TIME_CUSTOM_SAVE_CLICK_SMALI,
     ),
     ("FoTokFeedFilter.smali", FOTOK_FEED_FILTER_SMALI),
+    (
+        "FoTokFeedDate.smali",
+        include_str!("../../../../../android/smali/dev/fotok/bridge/feed/FoTokFeedDate.smali"),
+    ),
     ("FoTokContentControls.smali", FOTOK_CONTENT_CONTROLS_SMALI),
     (
         "FoTokNotificationFilter.smali",
@@ -1456,6 +1478,12 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ("FoTokToastClick.smali", FOTOK_TOAST_CLICK_SMALI),
     ("FoTokToggleClick.smali", FOTOK_TOGGLE_CLICK_SMALI),
     ("FoTokDeviceInfoClick.smali", FOTOK_DEVICE_INFO_CLICK_SMALI),
+    (
+        "FoTokSettingsReport.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/settings/FoTokSettingsReport.smali"
+        ),
+    ),
     ("FoTokCreditsClick.smali", FOTOK_CREDITS_CLICK_SMALI),
     (
         "FoTokUpdatesClick.smali",
@@ -1517,6 +1545,7 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
 ];
 
 pub(in crate::smali_patcher) const OBSOLETE_BRIDGE_SMALI_FILES: &[&str] = &[
+    "FoTokProfileStats.smali",
     "FoTokRssFetchCallable.smali",
     "FoTokRssOpenNetHostnameVerifier.smali",
     "FoTokFinishClick.smali",

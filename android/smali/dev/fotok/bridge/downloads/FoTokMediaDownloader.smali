@@ -1755,72 +1755,10 @@
     return-object v0
 .end method
 
-.method private static photoImages(Ljava/lang/Object;)Ljava/util/List;
-    .registers 5
-
-    new-instance v0, Ljava/util/ArrayList;
-
-    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
-
-    const-string v1, "getPhotoModeImageInfo"
-
-    invoke-static {p0, v1}, Ldev/fotok/bridge/FoTokMediaDownloader;->invoke(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-
-    move-result-object v1
-
-    const-string v2, "getImageList"
-
-    invoke-static {v1, v2}, Ldev/fotok/bridge/FoTokMediaDownloader;->invoke(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-
-    move-result-object v1
-
-    instance-of v2, v1, Ljava/lang/Iterable;
-
-    if-eqz v2, :done
-
-    check-cast v1, Ljava/lang/Iterable;
-
-    invoke-interface {v1}, Ljava/lang/Iterable;->iterator()Ljava/util/Iterator;
-
-    move-result-object v1
-
-    :loop
-    invoke-interface {v1}, Ljava/util/Iterator;->hasNext()Z
-
-    move-result v2
-
-    if-eqz v2, :done
-
-    invoke-interface {v1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
-
-    move-result-object v2
-
-    invoke-static {v2}, Ldev/fotok/bridge/FoTokMediaDownloader;->bestPhotoImage(Ljava/lang/Object;)Ljava/lang/Object;
-
-    move-result-object v2
-
-    invoke-static {v2}, Ldev/fotok/bridge/FoTokMediaDownloader;->urls(Ljava/lang/Object;)Ljava/util/List;
-
-    move-result-object v3
-
-    invoke-interface {v3}, Ljava/util/List;->isEmpty()Z
-
-    move-result v3
-
-    if-nez v3, :loop
-
-    invoke-interface {v0, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    goto :loop
-
-    :done
-    return-object v0
-.end method
-
 .method public static isPhotoPost(Ljava/lang/Object;)Z
     .registers 2
 
-    invoke-static {p0}, Ldev/fotok/bridge/FoTokMediaDownloader;->photoImages(Ljava/lang/Object;)Ljava/util/List;
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokPhotoDownloader;->postPhotos(Ljava/lang/Object;)Ljava/util/List;
 
     move-result-object v0
 
@@ -1831,110 +1769,6 @@
     xor-int/lit8 v0, v0, 0x1
 
     return v0
-.end method
-
-.method private static downloadPhotos(Landroid/content/Context;Ljava/lang/Object;Ljava/util/List;)V
-    .registers 14
-
-    invoke-virtual {p0}, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
-
-    move-result-object v0
-
-    if-eqz v0, :use_context
-
-    move-object p0, v0
-
-    :use_context
-    const-string v0, "getAid"
-
-    invoke-static {p1, v0}, Ldev/fotok/bridge/FoTokMediaDownloader;->invoke(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-
-    move-result-object v0
-
-    const-string v1, "photo"
-
-    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokMediaDownloader;->stringValue(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v0
-
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokMediaDownloader;->sanitize(Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v8
-
-    invoke-interface {p2}, Ljava/util/List;->size()I
-
-    move-result v9
-
-    const-string v0, "\u0421\u043a\u0430\u0447\u0438\u0432\u0430\u043d\u0438\u0435 \u0444\u043e\u0442\u043e\u2026"
-
-    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokFont;->toast(Landroid/content/Context;Ljava/lang/String;)V
-
-    const/4 v10, 0x0
-
-    :loop
-    if-ge v10, v9, :done
-
-    invoke-interface {p2, v10}, Ljava/util/List;->get(I)Ljava/lang/Object;
-
-    move-result-object v0
-
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokMediaDownloader;->urls(Ljava/lang/Object;)Ljava/util/List;
-
-    move-result-object v3
-
-    new-instance v4, Ljava/lang/StringBuilder;
-
-    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
-
-    const-string v0, "FoTok_"
-
-    invoke-virtual {v4, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    invoke-virtual {v4, v8}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    const-string v0, "_photo"
-
-    invoke-virtual {v4, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    const/4 v0, 0x1
-
-    if-le v9, v0, :name_ready
-
-    const-string v0, "_"
-
-    invoke-virtual {v4, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    add-int/lit8 v0, v10, 0x1
-
-    invoke-virtual {v4, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
-
-    :name_ready
-    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v4
-
-    new-instance v0, Ldev/fotok/bridge/FoTokMediaVariant;
-
-    const-string v1, "\u0424\u043e\u0442\u043e"
-
-    const-string v2, ""
-
-    const/4 v5, 0x0
-
-    const/4 v6, 0x0
-
-    const-string v7, "image"
-
-    invoke-direct/range {v0 .. v7}, Ldev/fotok/bridge/FoTokMediaVariant;-><init>(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IILjava/lang/String;)V
-
-    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokMediaDownloader;->startImageTask(Landroid/content/Context;Ldev/fotok/bridge/FoTokMediaVariant;)V
-
-    add-int/lit8 v10, v10, 0x1
-
-    goto :loop
-
-    :done
-    return-void
 .end method
 
 .method private static resolveStoryImage(Ljava/lang/Object;)Ljava/lang/Object;
@@ -2083,7 +1917,7 @@
     if-eqz p1, :done
 
     :try_start
-    invoke-static {p1}, Ldev/fotok/bridge/FoTokMediaDownloader;->photoImages(Ljava/lang/Object;)Ljava/util/List;
+    invoke-static {p1}, Ldev/fotok/bridge/FoTokPhotoDownloader;->postPhotos(Ljava/lang/Object;)Ljava/util/List;
 
     move-result-object v0
 
@@ -2093,7 +1927,7 @@
 
     if-nez v1, :video_media
 
-    invoke-static {p0, p1, v0}, Ldev/fotok/bridge/FoTokMediaDownloader;->downloadPhotos(Landroid/content/Context;Ljava/lang/Object;Ljava/util/List;)V
+    invoke-static {p0, p1, v0}, Ldev/fotok/bridge/FoTokPhotoDownloadAction;->startPost(Landroid/content/Context;Ljava/lang/Object;Ljava/util/List;)V
 
     return-void
 

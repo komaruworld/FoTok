@@ -92,11 +92,17 @@
 
     move-result-object p0
 
+    const-string v1, "dark_mode"
+
+    invoke-interface {p0, v1}, Landroid/content/SharedPreferences;->contains(Ljava/lang/String;)Z
+
+    move-result v2
+
+    if-nez v2, :mark_initialized
+
     invoke-interface {p0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
 
     move-result-object p0
-
-    const-string v1, "dark_mode"
 
     const/4 v2, -0x1
 
@@ -110,6 +116,7 @@
 
     if-eqz v1, :done
 
+    :mark_initialized
     invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
 
     move-result-object v0
@@ -141,6 +148,28 @@
     return-void
 .end method
 
+.method private static snapshotPreferences(Landroid/content/Context;)V
+    .registers 3
+
+    :try_start
+    invoke-virtual {p0}, Landroid/content/Context;->getApplicationInfo()Landroid/content/pm/ApplicationInfo;
+    move-result-object v0
+    iget-object v0, v0, Landroid/content/pm/ApplicationInfo;->dataDir:Ljava/lang/String;
+    invoke-virtual {p0}, Landroid/content/Context;->getNoBackupFilesDir()Ljava/io/File;
+    move-result-object v1
+    invoke-static {v0, v1}, Ldev/fotok/bridge/FoTokSettingsSnapshot;->save(Ljava/lang/String;Ljava/io/File;)V
+    :try_end
+    .catch Ljava/lang/Exception; {:try_start .. :try_end} :failed
+    return-void
+
+    :failed
+    move-exception p0
+    const-string v0, "FOTOK"
+    const-string v1, "Unable to save settings snapshot"
+    invoke-static {v0, v1, p0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    return-void
+.end method
+
 .method public onCreate()Z
     .registers 4
 
@@ -169,6 +198,8 @@
     move-result-object v0
 
     if-eqz v0, :done
+
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokInitProvider;->snapshotPreferences(Landroid/content/Context;)V
 
     invoke-static {v0}, Ldev/fotok/bridge/FoTokAppIcon;->current(Landroid/content/Context;)I
 

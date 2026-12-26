@@ -65,6 +65,7 @@ def window_tones(version, page_tones):
     app, light_window, dark_window, accent = {
         "47.1.3": (0x364, 0x3aa, 0x3ab, 0x7f060c25),
         "48.0.4": (0x35b, 0x3a1, 0x3a2, 0x7f060c2f),
+        "48.4.2": (0x35f, 0x3a5, 0x3a6, 0x7f060c3f),
     }[version]
     color_background = 0x01010031
     window_background = 0x01010054
@@ -90,7 +91,11 @@ def window_tones(version, page_tones):
 
 
 def make_table(data, version, roles_file):
-    dark, light = {"47.1.3": (0x3a0, 0x3a4), "48.0.4": (0x397, 0x39b)}[version]
+    dark, light, column = {
+        "47.1.3": (0x3a0, 0x3a4, 1),
+        "48.0.4": (0x397, 0x39b, 2),
+        "48.4.2": (0x39d, 0x3a1, 3),
+    }[version]
     root = list(chunks(data))
     package = next(c for c in root if u16(c, 0) == 0x200 and u32(c, 8) == 0x7f)
     children = list(chunks(package))
@@ -101,8 +106,9 @@ def make_table(data, version, roles_file):
     for line in roles_file.read_text().splitlines():
         if line.startswith("#") or not line.strip():
             continue
-        name, old, new, day, night, *_ = line.split()
-        attr = int(new if version == "48.0.4" else old, 16)
+        columns = line.split()
+        name, day, night = columns[0], columns[4], columns[5]
+        attr = int(columns[column], 16)
         roles[attr] = (system_color(day), system_color(night))
         if name == "UIPageFlat1":
             page = attr

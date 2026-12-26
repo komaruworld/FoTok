@@ -1,7 +1,7 @@
 use crate::smali_patcher::transforms::TransformResult;
 use anyhow::{Context, Result};
 
-use crate::class_profile::{STICKER_SHEET_47, STICKER_SHEET_48};
+use crate::class_profile::{STICKER_SHEET_47, STICKER_SHEET_48, STICKER_SHEET_4842};
 
 const COMMENT_STICKER_ACTION_KEYS: [&str; 2] = ["unsave_sticker", "save_sticker"];
 const COMMENT_STICKER_CONTEXT_RESOURCE_CALL: &str =
@@ -117,7 +117,10 @@ fn comment_sticker_popup_field(content: &str) -> Result<String> {
 }
 
 fn patch_fotok_comment_sticker_download_popup(content: &str) -> TransformResult<'_> {
-    let anchor = "    iput-object v1, v0, LX/0L5J;->LJIIZILJ:Landroid/view/View;";
+    let anchor = match crate::class_profile::tiktok_version() {
+        "48.4.2" => "    iput-object v1, v0, LX/0J7E;->LJIIZILJ:Landroid/view/View;",
+        _ => "    iput-object v1, v0, LX/0L5J;->LJIIZILJ:Landroid/view/View;",
+    };
     if content.matches(anchor).count() == 2 {
         if content.matches(COMMENT_STICKER_POPUP_CALL).count() == 2 {
             return Ok((content.into(), 0));
@@ -300,16 +303,20 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_sticker_download(
         return patch_sticker_original_metadata(content);
     }
     if content.starts_with(".class public final Lcom/ss/android/ugc/aweme/comment/longpresspanel/repo/CommentLongPressRepository;")
-        && content.contains("LX/17VI;") {
+        && (content.contains("LX/17VI;") || content.contains("LX/11eH;")) {
         if content.matches(COMMENT_STICKER_DOWNLOAD_CALL).count() == 2 {
             return Ok((content.into(), 0));
         }
         let mut patched = content.to_owned();
         for key in COMMENT_STICKER_ACTION_KEYS {
             let key_offset = patched.find(&format!("\"{key}\"")).context("sticker repository action missing")?;
-            let anchor = "    invoke-virtual {v5, v9}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z";
+            let (anchor, args) = if crate::class_profile::tiktok_version() == "48.4.2" {
+                ("    invoke-virtual {v3, v8}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z", "v3, v8, v6, v2")
+            } else {
+                ("    invoke-virtual {v5, v9}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z", "v5, v9, v6, v2")
+            };
             let offset = key_offset + patched[key_offset..].find(anchor).context("sticker repository list insertion missing")? + anchor.len();
-            patched.insert_str(offset, &format!("\n\n    move-object/from16 v2, v53\n\n    invoke-static {{v5, v9, v6, v2}}, {COMMENT_STICKER_DOWNLOAD_CALL}"));
+            patched.insert_str(offset, &format!("\n\n    move-object/from16 v2, v53\n\n    invoke-static {{{args}}}, {COMMENT_STICKER_DOWNLOAD_CALL}"));
         }
         return Ok((patched.into(), 2));
     }
@@ -331,6 +338,15 @@ pub(in crate::smali_patcher) fn patch_fotok_comment_sticker_download(
                     "Lcom/ss/android/ugc/aweme/base/model/UrlModel;",
                 ),
                 "v2, v3",
+            );
+        }
+        if class == STICKER_SHEET_4842.0 && crate::class_profile::tiktok_version() == "48.4.2" {
+            return patch_fotok_sticker_sheet_download(
+                content,
+                STICKER_SHEET_4842.1,
+                "attachCommentSheet",
+                "    iget-object v11, v4, LX/18Kg;->LIZ:Lcom/ss/android/ugc/aweme/base/model/UrlModel;",
+                "v0, v11",
             );
         }
         if class == STICKER_SHEET_48.0 {

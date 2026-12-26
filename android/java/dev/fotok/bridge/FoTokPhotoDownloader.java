@@ -12,6 +12,7 @@ import android.util.Log;
 import com.ss.android.ugc.aweme.base.model.UrlModel;
 import com.ss.android.ugc.aweme.comment.model.Comment;
 import com.ss.android.ugc.aweme.comment.model.CommentImageStruct;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -29,7 +30,6 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** Saves photos attached to comments and direct messages in their original quality. */
 public final class FoTokPhotoDownloader {
   private static final int BUFFER_SIZE = 8192;
   private static final String DISPLAY_FULL = "full";
@@ -75,19 +75,35 @@ public final class FoTokPhotoDownloader {
     return decode(data, url.substring(keyStart + URL_KEY_MARKER.length()));
   }
 
-  /** Downloads every photo of a comment or a direct message; call off the main thread. */
+  static void downloadPost(Context context, Object post, List<Photo> photos) {
+    String id = sanitize(stringValue(invoke(post, "getAid")), "photo");
+    Uri folder = FoTokDownloadFolder.selected(context, FoTokDownloadFolder.MEDIA);
+    downloadPhotos(context, photos, "FoTok_" + id + "_photo", folder);
+  }
+
   static void download(Context context, Object target, boolean fromMessage) {
     List<Photo> photos = fromMessage ? messagePhotos(target) : commentPhotos(target);
+    Uri folder =
+        fromMessage ? null : FoTokDownloadFolder.selected(context, FoTokDownloadFolder.STICKERS);
+    downloadPhotos(context, photos, baseName(target, fromMessage), folder);
+  }
+
+  private static void downloadPhotos(
+      Context context, List<Photo> photos, String baseName, Uri folder) {
     if (photos.isEmpty()) {
       FoTokFont.toast(context, "Не удалось найти фото");
       return;
     }
-    String baseName = baseName(target, fromMessage);
     int saved = 0;
     for (int index = 0; index < photos.size(); index++) {
       String name = photos.size() > 1 ? baseName + "_" + (index + 1) : baseName;
-      if (save(context, photos.get(index), name)) {
-        saved++;
+      try {
+        if (save(context, photos.get(index), name, folder)) {
+          saved++;
+        }
+      } catch (FoTokDownloadFolder.Unavailable error) {
+        FoTokDownloadFolder.showError(context);
+        return;
       }
     }
     if (saved == 0) {
@@ -97,6 +113,31 @@ public final class FoTokPhotoDownloader {
     } else {
       FoTokFont.toast(context, "Сохранено фото: " + saved + " из " + photos.size());
     }
+  }
+
+  static List<Photo> postPhotos(Object post) {
+    List<Photo> photos = new ArrayList<>();
+    Object images = invoke(invoke(post, "getPhotoModeImageInfo"), "getImageList");
+    if (!(images instanceof Iterable<?>)) {
+      return photos;
+    }
+    for (Object image : (Iterable<?>) images) {
+      if (image == null) {
+        continue;
+      }
+      Photo photo = new Photo(null, null);
+      photo.addUrls(postImage(image, "displayImageNoWatermark"));
+      photo.addUrls(postImage(image, "targetMultiRateImageUrl"));
+      photo.addUrls(postImage(image, "dynamicImage"));
+      photo.addUrls(postImage(image, "thumbnail"));
+      photos.add(photo);
+    }
+    return photos;
+  }
+
+  private static UrlModel postImage(Object image, String field) {
+    Object model = readField(image, field);
+    return model instanceof UrlModel ? (UrlModel) model : null;
   }
 
   private static List<Photo> commentPhotos(Object target) {
@@ -209,10 +250,11 @@ public final class FoTokPhotoDownloader {
     return "FoTok_comment_" + sanitize(commentId, "comment") + "_photo";
   }
 
-  private static boolean save(Context context, Photo photo, String name) {
+  private static boolean save(Context context, Photo photo, String name, Uri folder)
+      throws FoTokDownloadFolder.Unavailable {
     if (photo.localFile != null) {
       try {
-        publish(context, readFile(photo.localFile), name);
+        publish(context, readFile(photo.localFile), name, null);
         return true;
       } catch (Throwable error) {
         Log.w(TAG, "Local DM photo copy failed: " + photo.localFile, error);
@@ -221,8 +263,10 @@ public final class FoTokPhotoDownloader {
     for (String url : photo.urls) {
       try {
         byte[] bytes = decode(download(url), photo.secretKey);
-        publish(context, bytes, name);
+        publish(context, bytes, name, folder);
         return true;
+      } catch (FoTokDownloadFolder.Unavailable error) {
+        throw error;
       } catch (Throwable error) {
         Log.w(TAG, "Photo candidate failed: " + url, error);
       }
@@ -370,10 +414,13 @@ public final class FoTokPhotoDownloader {
     return output.toByteArray();
   }
 
-  private static void publish(Context context, byte[] bytes, String baseName) throws IOException {
+  private static void publish(Context context, byte[] bytes, String baseName, Uri folder)
+      throws IOException {
     String mimeType = mimeType(bytes);
     String name = baseName + "_" + System.currentTimeMillis() + extension(mimeType);
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    if (folder != null) {
+      FoTokDownloadFolder.save(context, folder, name, mimeType, new ByteArrayInputStream(bytes));
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       publishWithMediaStore(context, bytes, name, mimeType);
     } else {
       publishLegacy(context, bytes, name, mimeType);
@@ -521,7 +568,7 @@ public final class FoTokPhotoDownloader {
       if (url == null) {
         return;
       }
-      String clean = stripUrlKey(url);
+      String clean = stripUrlKey(url.trim());
       if ((clean.startsWith("https://") || clean.startsWith("http://")) && !urls.contains(clean)) {
         urls.add(clean);
       }

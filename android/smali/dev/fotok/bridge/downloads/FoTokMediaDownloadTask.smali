@@ -662,6 +662,31 @@
 
     move-result-object v3
 
+    iget-boolean v4, p0, Ldev/fotok/bridge/FoTokMediaDownloadTask;->audio:Z
+
+    if-nez v4, :default_destination
+
+    iget-object v4, p0, Ldev/fotok/bridge/FoTokMediaDownloadTask;->context:Landroid/content/Context;
+
+    iget-object v5, p0, Ldev/fotok/bridge/FoTokMediaDownloadTask;->variant:Ldev/fotok/bridge/FoTokMediaVariant;
+
+    iget-object v5, v5, Ldev/fotok/bridge/FoTokMediaVariant;->fileBaseName:Ljava/lang/String;
+
+    invoke-static {v3}, Ldev/fotok/bridge/FoTokMediaDownloadTask;->extension(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v6
+
+    invoke-static {v4, v2, v5, v6, v3}, Ldev/fotok/bridge/FoTokDownloadFolder;->saveMedia(Landroid/content/Context;Ljava/net/HttpURLConnection;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+
+    move-result v4
+
+    if-eqz v4, :default_destination
+
+    const/4 v3, 0x0
+
+    goto/16 :media_saved
+
+    :default_destination
     invoke-direct {p0, v3}, Ldev/fotok/bridge/FoTokMediaDownloadTask;->insertDestination(Ljava/lang/String;)Landroid/net/Uri;
 
     move-result-object v3
@@ -729,6 +754,7 @@
     :try_start_7a
     invoke-direct {p0, v3}, Ldev/fotok/bridge/FoTokMediaDownloadTask;->publish(Landroid/net/Uri;)V
 
+    :media_saved
     iget-object v4, p0, Ldev/fotok/bridge/FoTokMediaDownloadTask;->context:Landroid/content/Context;
 
     iget-boolean v5, p0, Ldev/fotok/bridge/FoTokMediaDownloadTask;->image:Z
@@ -919,6 +945,17 @@
     invoke-virtual {v3}, Ljava/net/HttpURLConnection;->disconnect()V
 
     :cond_ed
+    instance-of v4, v2, Ldev/fotok/bridge/FoTokDownloadFolder$Unavailable;
+
+    if-eqz v4, :try_next_url
+
+    iget-object v4, p0, Ldev/fotok/bridge/FoTokMediaDownloadTask;->context:Landroid/content/Context;
+
+    invoke-static {v4}, Ldev/fotok/bridge/FoTokDownloadFolder;->showError(Landroid/content/Context;)V
+
+    return-void
+
+    :try_next_url
     goto/16 :goto_b
 
     :catchall_ef

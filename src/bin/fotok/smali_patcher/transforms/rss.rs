@@ -15,7 +15,7 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_fake_message_registry(
     }
 
     let golive_pattern = Regex::new(
-        r#"(?m)(?P<labels>^[ \t]*:catch_[0-9A-Za-z]+[ \t]*\n[ \t]*:try_start_[0-9A-Za-z]+[ \t]*\n)(?P<new_instance>[ \t]*new-instance v0, Lcom/ss/android/ugc/aweme/im/b2c/golive/GoLiveFakeMsgProtocol;)"#,
+        r#"(?m)(?P<labels>^[ \t]*:(?:catch|goto)_[0-9A-Za-z]+[ \t]*\n[ \t]*:try_start_[0-9A-Za-z]+[ \t]*\n)(?P<new_instance>[ \t]*new-instance v0, Lcom/ss/android/ugc/aweme/im/b2c/golive/GoLiveFakeMsgProtocol;)"#,
     )?;
     let Some(captures) = golive_pattern.captures(content) else {
         return Ok((content.into(), 0));
@@ -259,9 +259,13 @@ pub(in crate::smali_patcher) fn patch_fotok_rss_session_snapshot(
     let receiver_register =
         low_receiver_register(method, registers)?.unwrap_or_else(|| "p0".to_string());
 
-    let write_pattern = Regex::new(
-        r#"(?m)(?P<indent>\s*)iput-object\s+(?P<list>[vp]\d+),\s*(?P<owner>[vp]\d+),\s*LX/0Bcu;->LJJIIJ:Ljava/util/List;"#,
-    )?;
+    let field = match crate::class_profile::tiktok_version() {
+        "48.4.2" => "LJIJ",
+        _ => "LJJIIJ",
+    };
+    let write_pattern = Regex::new(&format!(
+        r"(?m)(?P<indent>\s*)iput-object\s+(?P<list>[vp]\d+),\s*(?P<owner>[vp]\d+),\s*LX/0Bcu;->{field}:Ljava/util/List;"
+    ))?;
     let Some(write_captures) = write_pattern.captures(method) else {
         return Ok((content.into(), 0));
     };
