@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      TIKTOK_VERSION: ${{ vars.TIKTOK_VERSION || '48.0.4' }}
+      TIKTOK_VERSION: '48.4.2'
       RUSTUP_TOOLCHAIN: 1.97.1
       CARGO_PROFILE_TEST_DEBUG: '0'
     outputs:
