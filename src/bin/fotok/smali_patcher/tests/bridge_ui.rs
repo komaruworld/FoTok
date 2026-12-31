@@ -1976,6 +1976,7 @@ fn patch_dir_writes_deleted_direct_message_archive() {
         "FoTokDeletedMessages$StickerBinding.smali",
         "FoTokDeletedMessages$ToastTask.smali",
         "FoTokDeletedMessages$WorkerTask.smali",
+        "FoTokArchiveTask.smali",
     ];
     for file_name in &archive_class_files {
         assert!(bridge_dir.join(file_name).is_file(), "{file_name}");
@@ -1999,7 +2000,10 @@ fn patch_dir_writes_deleted_direct_message_archive() {
         }
     }
     assert!(archive.contains("fotok.deleted.enabled"));
-    assert!(archive.contains("getConversationType"));
+    let identity =
+        fs::read_to_string(bridge_dir.join("FoTokDeletedMessages$MessageIdentity.smali"))
+            .expect("read message identity");
+    assert!(identity.contains("getConversationType"));
     assert!(archive.contains("CREATE TABLE IF NOT EXISTS message_snapshots"));
     assert!(archive.contains("idx_fotok_deleted_recalled_at"));
     assert!(archive.contains("idx_fotok_deleted_staging"));
@@ -2090,18 +2094,27 @@ fn patch_dir_writes_deleted_direct_message_archive() {
         .nth(1)
         .and_then(|tail| tail.split(".end method").next())
         .expect("read deleted-message observer");
-    assert_eq!(
-        observe_method
-            .matches("FoTokDeletedMessages;->capture(Ljava/lang/Object;)V")
-            .count(),
-        2
-    );
+    assert!(observe_method.contains("FoTokMessageJson;->submitArchive("));
+    assert!(!observe_method.contains("->capture("));
+    assert!(!observe_method.contains("->invoke("));
+    let task = fs::read_to_string(bridge_dir.join("FoTokArchiveTask.smali")).unwrap();
+    assert!(task.contains("FoTokMessageJson;->copyForArchive("));
+    assert!(task.contains("FoTokDeletedMessages;->processOnWorker("));
+    let worker = archive
+        .split(".method static processOnWorker(")
+        .nth(1)
+        .and_then(|tail| tail.split(".end method").next())
+        .unwrap();
+    assert!(worker.find("->capture(").unwrap() < worker.find("->persistRecall(").unwrap());
+    assert!(worker.contains("0xc365"));
 
     let capture_method = archive
-        .split(".method public static capture(Ljava/lang/Object;)V")
+        .split(".method private static capture(Ljava/lang/Object;")
         .nth(1)
         .and_then(|tail| tail.split(".end method").next())
         .expect("read deleted-message capture");
+    assert!(capture_method.contains("FoTokDeletedMessages;->persist("));
+    assert!(!capture_method.contains("->execute("));
     assert!(!capture_method.contains("FoTokDeletedMessages$Snapshot;->recalled:Z"));
     assert!(!capture_method.contains("FoTokDeletedMessages$Snapshot;->deleted:Z"));
     assert!(!capture_method.contains("ConcurrentHashMap;->containsKey"));
@@ -2175,6 +2188,8 @@ fn patch_dir_writes_deleted_direct_message_archive() {
     let message_json = fs::read_to_string(bridge_dir.join("FoTokMessageJson.smali"))
         .expect("read message JSON bridge");
     assert!(message_json.contains("FoTokDeletedMessages;->observe(Ljava/lang/Object;)V"));
+    assert!(message_json.contains("FoTokArchiveTask;->submit("));
+    assert!(message_json.contains("LX/0BVO;->clone()LX/0BVO;"));
     assert!(message_json.contains("LX/0BVO;->getConversationType()I"));
     assert!(message_json.contains(concat!(
         "const/4 v1, 0x1\n\n",

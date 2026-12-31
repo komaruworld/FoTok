@@ -132,18 +132,47 @@ public final class FoTokDeletedMessages {
     DATABASE_EXECUTOR.execute(WorkerTask.prune());
   }
 
-  /** Captures immutable message data before TikTok can mutate it during recall. */
-  public static void capture(Object message) {
+  /** Queue a copy before the host can replace its contents during recall. */
+  public static void observe(Object message) {
+    try {
+      Context currentContext = context;
+      if (message == null || !mainProcess || currentContext == null || !isEnabled(currentContext)) {
+        return;
+      }
+      String account = currentAccountUid();
+      if (account != null) {
+        FoTokMessageJson.submitArchive(DATABASE_EXECUTOR, account, message);
+      }
+    } catch (Throwable error) {
+      Log.w(TAG, "Unable to observe direct message", error);
+    }
+  }
+
+  static void processOnWorker(Object message, String account) {
     Context currentContext = context;
     if (currentContext == null || !isEnabled(currentContext) || !mainProcess) {
       return;
     }
-
-    MessageIdentity identity = MessageIdentity.from(message, currentAccountUid());
+    MessageIdentity identity = MessageIdentity.from(message, account);
     if (identity == null) {
       return;
     }
+    int type = intValue(invoke(message, "getMsgType"));
+    boolean recalled = type == RECALL_MESSAGE_TYPE
+        || booleanValue(invoke(message, "isRecalled"))
+        || booleanValue(invoke(message, "isDeleted"));
+    try {
+      if (type != RECALL_MESSAGE_TYPE) {
+        capture(message, identity);
+      }
+    } finally {
+      if (recalled) {
+        persistRecall(identity);
+      }
+    }
+  }
 
+  private static void capture(Object message, MessageIdentity identity) {
     Snapshot snapshot = Snapshot.from(message, identity);
     if (snapshot == null || snapshot.messageType == RECALL_MESSAGE_TYPE) {
       return;
@@ -167,37 +196,8 @@ public final class FoTokDeletedMessages {
       }
     }
 
-    DATABASE_EXECUTOR.execute(WorkerTask.save(snapshot));
-  }
-
-  /** Routes a direct-message model to capture or recall handling. */
-  public static void observe(Object message) {
-    try {
-      observeInternal(message);
-    } catch (Throwable error) {
-      Log.w(TAG, "Unable to observe direct message", error);
-    }
-  }
-
-  private static void observeInternal(Object message) {
-    Context currentContext = context;
-    if (message == null || currentContext == null || !isEnabled(currentContext) || !mainProcess) {
-      return;
-    }
-    if (intValue(invoke(message, "getConversationType")) != 1) {
-      return;
-    }
-    boolean recalled = booleanValue(invoke(message, "isRecalled"));
-    boolean deleted = booleanValue(invoke(message, "isDeleted"));
-    int messageType = intValue(invoke(message, "getMsgType"));
-    if (recalled || deleted || messageType == RECALL_MESSAGE_TYPE) {
-      if (messageType != RECALL_MESSAGE_TYPE) {
-        capture(message);
-      }
-      markRecalled(message);
-      return;
-    }
-    capture(message);
+    // Already on the database executor. Re-enqueuing would let recalls overtake saves.
+    persist(snapshot);
   }
 
   /** Marks the matching snapshot as recalled before TikTok deletes its own row. */
@@ -497,6 +497,7 @@ public final class FoTokDeletedMessages {
       postToast("Не удалось определить текущий аккаунт");
       return;
     }
+    FoTokArchiveTask.clear();
     DATABASE_EXECUTOR.execute(WorkerTask.clear(accountUid));
   }
 

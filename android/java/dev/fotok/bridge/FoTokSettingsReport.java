@@ -140,7 +140,6 @@ public final class FoTokSettingsReport {
     toggle("quick.new_profile", true);
     toggle("quick.profile_banner", true);
     toggle("quick.new_theme", true);
-    toggle("quick.camera2", true);
     toggle("quick.upload_quality", false);
     toggle("quick.default_booleans", true);
     Map<String, Boolean> flags = new TreeMap<>();

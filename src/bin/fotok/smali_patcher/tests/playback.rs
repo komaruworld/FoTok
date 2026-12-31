@@ -1,6 +1,65 @@
 use super::*;
 
 #[test]
+fn clear_display_4842_uses_the_current_page_on_select_and_idle() {
+    let panel = "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;";
+    let pager = "Lcom/ss/android/ugc/feed/platform/panel/viewpager/IViewPagerComponentAbility;";
+    let source = format!(
+        r#".class public final LX/0Dqg;
+.super Ljava/lang/Object;
+.field public final synthetic LL:{panel}
+.method public final onPageScrollStateChanged(I)V
+    .registers 6
+    invoke-interface {{v0}}, {pager}->LJLJJL()LX/04Vl;
+
+    move-result-object v3
+
+    :goto_c
+    return-void
+.end method
+.method public final onPageSelected(I)V
+    .registers 7
+    invoke-interface {{v1, v0}}, {pager}->ep2(Z)LX/04Vl;
+    move-result-object v1
+    invoke-virtual {{v0, v1}}, {panel}->Yt(LX/04Vl;)V
+    invoke-interface {{v0}}, {pager}->LJLJJL()LX/04Vl;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_53
+    invoke-interface {{v0}}, LX/04Vl;->getAweme()Lcom/ss/android/ugc/aweme/feed/model/Aweme;
+    :cond_53
+    return-void
+.end method
+.method public final onPageUnSelected(LX/04Vl;)V
+    .registers 33
+    invoke-static {{v5, v6, v4, v4, v0}}, {panel}->lu({panel}LX/04Vl;ZZI)V
+    return-void
+.end method
+"#
+    );
+    let (patched, count) = patch_clear_swipe_4842(&source).unwrap();
+    assert_eq!(count, 3);
+    let restore = "LX/0Dqg;->fotokRestoreClear(LX/04Vl;)V";
+    assert_eq!(patched.matches(restore).count(), 2);
+    assert!(patched.contains(&format!(
+        "if-eqz v0, :cond_53\n    invoke-direct {{p0, v0}}, {restore}"
+    )));
+    assert!(patched.contains(&format!(
+        "if-nez p1, :fotok_clear_scroll_done\n    invoke-direct {{p0, v3}}, {restore}"
+    )));
+    assert!(!patched.contains("fotokKeepClear"));
+    assert!(patched.contains("->clearDisplayLockEnabled()Z"));
+    assert!(patched.contains("LX/08bn;->LIZLLL(Ljava/lang/String;)Z"));
+    assert!(
+        patched.contains("if-nez v1, :done\n    invoke-interface {p1, v0, v1}, LX/04Vl;->P(ZZ)V")
+    );
+    assert_eq!(patch_clear_swipe_4842(&patched).unwrap().1, 0);
+    assert!(patch_clear_swipe_4842(&patched.replacen(restore, "LX/Other;->hide()V", 1)).is_err());
+    assert!(patch_clear_swipe_4842(&source.replace("->LJLJJL()", "->other()")).is_err());
+}
+
+#[test]
 fn clear_display_lock_wraps_panel_and_listener_reads_once() {
     let panel = "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;";
     let hook = "Ldev/fotok/bridge/FoTokPlayback;->keepClearDisplayOnSwipe(Z)Z";
@@ -124,12 +183,12 @@ fn clear_display_lock_reapplies_to_the_selected_holder_only_in_active_mode() {
 
 #[test]
 fn playback_speed_inherits_remembered_speed_only_for_a_different_item() {
-    let getter = |name, field| {
+    let getter = |name, item, field| {
         format!(
             r#".method public static {name}(Lcom/ss/android/ugc/aweme/feed/model/Aweme;)F
     .registers 3
 
-    sget-object v0, LX/SpeedState;->LIZIZ:Lcom/ss/android/ugc/aweme/feed/model/Aweme;
+    sget-object v0, LX/SpeedState;->{item}:Lcom/ss/android/ugc/aweme/feed/model/Aweme;
 
     invoke-static {{v1, v0}}, Landroid/text/TextUtils;->equals(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Z
 
@@ -157,26 +216,49 @@ fn playback_speed_inherits_remembered_speed_only_for_a_different_item() {
     return-void
 .end method
 "#;
-    let smali = format!(
-        ".class public final LX/SpeedState;\n.super Ljava/lang/Object;\n\n{}\n{}\n{stored_selection}",
-        getter("LIZIZ", "LIZLLL"),
-        getter("LIZJ", "LIZJ")
-    );
+    for (item, selected, current) in [
+        ("LIZIZ", "LIZLLL", "LIZJ"), // 47.1.3 and 48.0.4
+        ("LIZ", "LIZJ", "LIZIZ"),    // 48.4.2
+    ] {
+        let smali = format!(
+            ".class public final LX/SpeedState;\n.super Ljava/lang/Object;\n\n{}\n{}\n{stored_selection}",
+            getter("LIZIZ", item, selected),
+            getter("LIZJ", item, current)
+        );
 
-    let (patched, replacements) =
-        patch_fotok_playback_speed(&smali).expect("patch speed inherited by the next item");
-    assert_eq!(replacements, 2);
-    for method in patched.split(".end method").take(2) {
-        let same_item_branch = method.find("if-nez v0, :same_item").unwrap();
-        let remembered = method.find("FoTokPlayback;->getPlaybackSpeed()F").unwrap();
-        let same_item_read = method.find(":same_item\n    sget").unwrap();
-        assert!(same_item_branch < remembered && remembered < same_item_read);
+        let (patched, replacements) =
+            patch_fotok_playback_speed(&smali).expect("patch speed inherited by the next item");
+        assert_eq!(replacements, 2, "item field {item}");
+        for (method, field) in patched.split(".end method").zip([selected, current]) {
+            let same_item_branch = method.find("if-nez v0, :same_item").unwrap();
+            let remembered = method.find("FoTokPlayback;->getPlaybackSpeed()F").unwrap();
+            let read = format!(":same_item\n    sget v0, LX/SpeedState;->{field}:F");
+            let same_item_read = method.find(&read).unwrap();
+            assert!(same_item_branch < remembered && remembered < same_item_read);
+        }
+        assert!(patched.ends_with(stored_selection));
+        let (repatched, replacements) =
+            patch_fotok_playback_speed(&patched).expect("repatch inherited speed");
+        assert_eq!(replacements, 0);
+        assert_eq!(repatched, patched);
     }
-    assert!(patched.ends_with(stored_selection));
-    let (repatched, replacements) =
-        patch_fotok_playback_speed(&patched).expect("repatch inherited speed");
+}
+
+#[test]
+fn playback_speed_ignores_gesture_caller_with_the_same_lock_marker() {
+    let smali = r#".class public final LX/EdgeSpeedupAssem;
+.super Ljava/lang/Object;
+
+.method public final lock()V
+    .registers 2
+    const-string/jumbo v0, "swipe_up_lock_persist"
+    sget-object v0, LX/SpeedState;->LIZ:Lcom/ss/android/ugc/aweme/feed/model/Aweme;
+    return-void
+.end method
+"#;
+    let (patched, replacements) = patch_fotok_playback_speed(smali).unwrap();
     assert_eq!(replacements, 0);
-    assert_eq!(repatched, patched);
+    assert_eq!(patched, smali);
 }
 
 #[test]

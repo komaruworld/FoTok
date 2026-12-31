@@ -39,13 +39,6 @@
     :try_start
     const-class v2, Ldev/fotok/bridge/FoTokSettingsActivity;
 
-    iget-object v1, p0, Ldev/fotok/bridge/FoTokSectionClick;->screen:Ljava/lang/String;
-    const-string p1, "camera"
-    invoke-virtual {p1, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result p1
-    if-eqz p1, :screen_activity
-    const-class v2, Ldev/fotok/bridge/FoTokCameraActivity;
-    :screen_activity
     new-instance v1, Landroid/content/Intent;
     invoke-direct {v1, v0, v2}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
 

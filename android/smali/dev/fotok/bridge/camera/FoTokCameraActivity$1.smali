@@ -1,15 +1,20 @@
 .class Ldev/fotok/bridge/FoTokCameraActivity$1;
 .super Landroid/hardware/camera2/CameraDevice$StateCallback;
 .source "FoTokCameraActivity.java"
+
+
+# annotations
 .annotation system Ldalvik/annotation/EnclosingMethod;
     value = Ldev/fotok/bridge/FoTokCameraActivity;->openPreview()V
 .end annotation
+
 .annotation system Ldalvik/annotation/InnerClass;
     accessFlags = 0x0
     name = null
 .end annotation
 
 
+# instance fields
 .field final synthetic this$0:Ldev/fotok/bridge/FoTokCameraActivity;
 
 .field final synthetic val$mode:Ldev/fotok/bridge/FoTokCameraActivity$Mode;
@@ -17,6 +22,7 @@
 .field final synthetic val$opening:I
 
 
+# direct methods
 .method constructor <init>(Ldev/fotok/bridge/FoTokCameraActivity;ILdev/fotok/bridge/FoTokCameraActivity$Mode;)V
     .registers 4
     .annotation system Ldalvik/annotation/MethodParameters;
@@ -44,6 +50,7 @@
 .end method
 
 
+# virtual methods
 .method public onDisconnected(Landroid/hardware/camera2/CameraDevice;)V
     .registers 3
 
@@ -63,6 +70,7 @@
 
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity$1;->this$0:Ldev/fotok/bridge/FoTokCameraActivity;
 
+    # getter for: Ldev/fotok/bridge/FoTokCameraActivity;->generation:I
     invoke-static {v0}, Ldev/fotok/bridge/FoTokCameraActivity;->access$000(Ldev/fotok/bridge/FoTokCameraActivity;)I
 
     move-result v0
@@ -95,6 +103,7 @@
 
     move-result-object p2
 
+    # invokes: Ldev/fotok/bridge/FoTokCameraActivity;->fail(Ljava/lang/String;)V
     invoke-static {p1, p2}, Ldev/fotok/bridge/FoTokCameraActivity;->access$300(Ldev/fotok/bridge/FoTokCameraActivity;Ljava/lang/String;)V
 
     :cond_2b
@@ -108,6 +117,7 @@
 
     iget-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity$1;->this$0:Ldev/fotok/bridge/FoTokCameraActivity;
 
+    # getter for: Ldev/fotok/bridge/FoTokCameraActivity;->generation:I
     invoke-static {v1}, Ldev/fotok/bridge/FoTokCameraActivity;->access$000(Ldev/fotok/bridge/FoTokCameraActivity;)I
 
     move-result v1
@@ -121,6 +131,7 @@
     :cond_e
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity$1;->this$0:Ldev/fotok/bridge/FoTokCameraActivity;
 
+    # setter for: Ldev/fotok/bridge/FoTokCameraActivity;->device:Landroid/hardware/camera2/CameraDevice;
     invoke-static {v0, p1}, Ldev/fotok/bridge/FoTokCameraActivity;->access$102(Ldev/fotok/bridge/FoTokCameraActivity;Landroid/hardware/camera2/CameraDevice;)Landroid/hardware/camera2/CameraDevice;
 
     iget-object p1, p0, Ldev/fotok/bridge/FoTokCameraActivity$1;->this$0:Ldev/fotok/bridge/FoTokCameraActivity;
@@ -129,6 +140,7 @@
 
     const/4 v1, 0x0
 
+    # invokes: Ldev/fotok/bridge/FoTokCameraActivity;->configure(Ldev/fotok/bridge/FoTokCameraActivity$Mode;Z)V
     invoke-static {p1, v0, v1}, Ldev/fotok/bridge/FoTokCameraActivity;->access$200(Ldev/fotok/bridge/FoTokCameraActivity;Ldev/fotok/bridge/FoTokCameraActivity$Mode;Z)V
 
     return-void

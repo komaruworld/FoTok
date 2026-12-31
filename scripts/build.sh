@@ -1653,6 +1653,7 @@ needs_patching_dex() {
   local -a playback_speed_markers=(
     "com/ss/android/ugc/aweme/feed/panel/BaseListFragmentPanel;"
     "com/ss/android/ugc/aweme/feed/controller/PlayerController;"
+    "swipe_up_lock_persist"
   )
 
   local -a external_link_markers=(

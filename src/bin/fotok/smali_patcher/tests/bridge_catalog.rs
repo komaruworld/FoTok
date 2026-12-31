@@ -159,6 +159,27 @@ fn patch_dir_writes_git_label_to_device_info() {
 }
 
 #[test]
+fn camera2_controls_are_hidden_from_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let smali = dir.path().join("smali");
+    fs::create_dir(&smali).unwrap();
+    patch_dir(dir.path()).unwrap();
+
+    let bridge = smali.join("dev/fotok/bridge");
+    let presets = fs::read_to_string(bridge.join("FoTokBetaFlagsUi.smali")).unwrap();
+    assert!(!presets.contains("Camera2"));
+    assert!(!presets.contains("fotok.quick.camera2"));
+    assert!(!presets.contains(r#""camera""#));
+    assert!(presets.contains("fotok.quick.upload_quality"));
+
+    let navigation = fs::read_to_string(bridge.join("FoTokSectionClick.smali")).unwrap();
+    assert!(!navigation.contains("FoTokCameraActivity;"));
+    assert!(navigation.contains("FoTokSettingsActivity;"));
+    let report = fs::read_to_string(bridge.join("FoTokSettingsReport.smali")).unwrap();
+    assert!(!report.contains("quick.camera2"));
+}
+
+#[test]
 fn patch_dir_writes_fotok_hook_tools_bridge() {
     let dir = std::env::temp_dir().join(format!(
         "fotok-smali-patcher-{}-{}",
@@ -198,6 +219,47 @@ fn patch_dir_writes_fotok_hook_tools_bridge() {
     assert!(!camera_60_fps.contains("\"mFpsRange\""));
     assert!(camera_60_fps.contains("select(Lcom/ss/android/vesdk/VECameraSettings$CAMERA_TYPE;"));
     assert!(camera_60_fps.contains("TYPE2"));
+
+    let recorder = fs::read_to_string(bridge_dir.join("FoTokCameraActivity.smali"))
+        .expect("read Camera2 activity");
+    for api in [
+        "->getHighSpeedVideoFpsRangesFor(",
+        "->areSizeAndRateSupported(",
+        "->createConstrainedHighSpeedCaptureSession(",
+        "->setVideoFrameRate(",
+        "->getSampleTime()J",
+    ] {
+        assert!(recorder.contains(api), "missing Camera2 API {api}");
+    }
+    let callback = fs::read_to_string(bridge_dir.join("FoTokCameraActivity$2.smali"))
+        .expect("read Camera2 session callback");
+    assert!(callback.contains("->createHighSpeedRequestList("));
+    assert!(callback.contains("->setRepeatingBurst("));
+    let native = fs::read_to_string(bridge_dir.join("FoTokNativeCamera.smali"))
+        .expect("read native Camera2 session");
+    assert!(native.contains("FoTokDirectVideo;->prepare("));
+    assert!(native.contains("FoTokDirectVideo;->repeat("));
+    assert!(bridge_dir.join("FoTokNativeCamera$1.smali").is_file());
+    assert!(!bridge_dir.join("FoTokCameraShortcut.smali").exists());
+    let direct = fs::read_to_string(bridge_dir.join("FoTokDirectVideo.smali"))
+        .expect("read native Camera2 recorder");
+    for api in [
+        "start(Ljava/lang/String;FI)V",
+        "stop()V",
+        "complete(Ljava/lang/String;I)V",
+        "->setInputSurface(",
+        "->createHighSpeedRequestList(",
+    ] {
+        assert!(direct.contains(api), "missing native recorder API {api}");
+    }
+    assert!(!direct.contains("->setAudioSource("));
+    for nested in ["Mode", "VideoReport", "VideoReport$1"] {
+        assert!(
+            bridge_dir
+                .join(format!("FoTokCameraActivity${nested}.smali"))
+                .is_file()
+        );
+    }
 
     let json_menu_click = fs::read_to_string(bridge_dir.join("FoTokJsonMenuClick.smali"))
         .expect("read json menu click smali");

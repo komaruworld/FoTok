@@ -48,61 +48,105 @@ pub(in crate::smali_patcher) fn patch_clear_display_lock(content: &str) -> Trans
     super::chain_patch(guarded, patch_selected_clear_display)
 }
 
-fn patch_clear_swipe_4842(content: &str) -> TransformResult<'_> {
-    let field = ".field private fotokKeepClear:Z";
-    let hold = "Ldev/fotok/bridge/FoTokPlayback;->clearDisplayLockEnabled()Z";
-    if content.contains(field) {
-        if content.matches(hold).count() == 1 && content.matches(KEEP_CLEAR_DISPLAY).count() == 1 {
-            return Ok((content.into(), 0));
-        }
-        bail!("partial clear display listener");
+pub(in crate::smali_patcher) fn patch_clear_swipe_4842(content: &str) -> TransformResult<'_> {
+    const LISTENER: &str = "LX/0Dqg;";
+    const PAGER: &str =
+        "Lcom/ss/android/ugc/feed/platform/panel/viewpager/IViewPagerComponentAbility;";
+    const HOLD: &str = "Ldev/fotok/bridge/FoTokPlayback;->clearDisplayLockEnabled()Z";
+    const RESTORE: &str = "LX/0Dqg;->fotokRestoreClear(LX/04Vl;)V";
+    const ACTIVE: &str = "LX/0Dqg;->fotokClearActive()Z";
+    if content.contains("fotokKeepClear") {
+        bail!("old clear display listener patch, rebuild from the original DEX");
     }
-    let active = "    if-eqz v2, :cond_99";
+
+    // ep2() returns the adjacent page for cleanup. LJLJJL() returns the current page.
+    let selected = format!(
+        "    invoke-interface {{v0}}, {PAGER}->LJLJJL()LX/04Vl;\n\n    move-result-object v0\n\n    if-eqz v0, :cond_53"
+    );
+    let scroll = format!(
+        "    invoke-interface {{v0}}, {PAGER}->LJLJJL()LX/04Vl;\n\n    move-result-object v3\n\n    :goto_c"
+    );
     let reset = format!(
         "    invoke-static {{v5, v6, v4, v4, v0}}, {CLEAR_MODE_PANEL}->lu({CLEAR_MODE_PANEL}LX/04Vl;ZZI)V"
     );
-    let select = format!("    invoke-virtual {{v0, v1}}, {CLEAR_MODE_PANEL}->Yt(LX/04Vl;)V");
-    let declaration = format!(".field public final synthetic LL:{CLEAR_MODE_PANEL}");
-    for anchor in [active, &reset, &select, &declaration] {
-        if content.matches(anchor).count() != 1 {
-            bail!("unexpected clear display listener: {anchor}");
-        }
-    }
-    // The listener's active-mode branch owns the swipe. Manual exits use the panel directly.
-    let capture = format!(
-        r#"    move-object/from16 v7, p0
-    iput-boolean v4, v7, LX/0Dqg;->fotokKeepClear:Z
-{active}
-    invoke-static {{}}, {hold}
-    move-result v7
-    move-object/from16 v12, p0
-    iput-boolean v7, v12, LX/0Dqg;->fotokKeepClear:Z
-    const/4 v7, 0x0"#
+    let apply = format!("{selected}\n    invoke-direct {{p0, v0}}, {RESTORE}");
+    let idle = format!(
+        r#"{scroll}
+    if-nez p1, :fotok_clear_scroll_done
+    invoke-direct {{p0, v3}}, {RESTORE}
+    :fotok_clear_scroll_done"#
     );
     let skip = format!(
-        r#"    move-object/from16 v1, p0
-    iget-boolean v1, v1, LX/0Dqg;->fotokKeepClear:Z
+        r#"    invoke-direct/range {{p0 .. p0}}, {ACTIVE}
+    move-result v1
     if-nez v1, :fotok_clear_kept
 {reset}
     :fotok_clear_kept"#
     );
-    let restore = format!(
-        r#"{select}
-    iget-boolean v2, p0, LX/0Dqg;->fotokKeepClear:Z
-    iput-boolean v4, p0, LX/0Dqg;->fotokKeepClear:Z
-    if-eqz v2, :fotok_clear_done
-    if-eqz v1, :fotok_clear_done
-    invoke-static {{v4}}, {KEEP_CLEAR_DISPLAY}
-    move-result v2
-    if-eqz v2, :fotok_clear_done
-    invoke-interface {{v1, v2, v4}}, LX/04Vl;->P(ZZ)V
-    :fotok_clear_done"#
+    // Recheck the live scene on each callback. It may have been closed manually
+    // or the selected holder may only have become available when scrolling stopped.
+    let helpers = format!(
+        r#".method private fotokClearActive()Z
+    .registers 3
+
+    invoke-static {{}}, {HOLD}
+    move-result v0
+    if-eqz v0, :done
+
+    iget-object v1, p0, {LISTENER}->LL:{CLEAR_MODE_PANEL}
+    invoke-virtual {{v1}}, Lcom/ss/android/ugc/feed/platform/panel/BasePanelComponent;->getPanelContext()LX/07Yh;
+    move-result-object v1
+    invoke-static {{v1}}, LX/07Zg;->LIZ(LX/07Yh;)Ljava/lang/String;
+    move-result-object v1
+    invoke-static {{}}, LX/08bs;->LIZ()LX/08bn;
+    move-result-object v0
+    invoke-virtual {{v0, v1}}, LX/08bn;->LIZLLL(Ljava/lang/String;)Z
+    move-result v0
+
+    :done
+    return v0
+.end method
+
+.method private fotokRestoreClear(LX/04Vl;)V
+    .registers 4
+
+    if-eqz p1, :done
+    invoke-direct {{p0}}, {ACTIVE}
+    move-result v0
+    if-eqz v0, :done
+    invoke-interface {{p1}}, LX/04Vl;->getAweme(){AWEME_DESCRIPTOR}
+    move-result-object v1
+    if-eqz v1, :done
+    invoke-virtual {{v1}}, {AWEME_DESCRIPTOR}->isAd()Z
+    move-result v1
+    if-nez v1, :done
+    invoke-interface {{p1, v0, v1}}, LX/04Vl;->P(ZZ)V
+
+    :done
+    return-void
+.end method"#
     );
-    let patched = content
-        .replace(&declaration, &format!("{declaration}\n{field}"))
-        .replace(active, &capture)
-        .replace(&reset, &skip)
-        .replace(&select, &restore);
+    if content.contains("fotokClearActive") || content.contains("fotokRestoreClear") {
+        if [&apply, &idle, &skip, &helpers]
+            .iter()
+            .all(|block| content.matches(block.as_str()).count() == 1)
+        {
+            return Ok((content.into(), 0));
+        }
+        bail!("partial clear display listener");
+    }
+    for anchor in [&selected, &scroll, &reset] {
+        if content.matches(anchor).count() != 1 {
+            bail!("unexpected clear display listener: {anchor}");
+        }
+    }
+    let mut patched = content
+        .replace(&selected, &apply)
+        .replace(&scroll, &idle)
+        .replace(&reset, &skip);
+    patched.push('\n');
+    patched.push_str(&helpers);
+    patched.push('\n');
     Ok((patched.into(), 3))
 }
 
@@ -269,27 +313,24 @@ fn patch_inherited_playback_speed(content: &str) -> TransformResult<'_> {
     let Some(descriptor) = super::smali_class_descriptor(content) else {
         return Ok((content.into(), 0));
     };
-    if !content.contains(&format!("->LIZIZ:{AWEME_DESCRIPTOR}"))
-        || !content.contains(&format!("{descriptor}->LIZLLL:F"))
-    {
+    // The edge gesture also contains the lock marker, but doesn't own the speed getters.
+    let getters = ["LIZIZ", "LIZJ"];
+    if !getters.iter().any(|getter| {
+        content.contains(&format!(
+            ".method public static {getter}({AWEME_DESCRIPTOR})F"
+        ))
+    }) {
         return Ok((content.into(), 0));
     }
 
     let mut result = (content.into(), 0);
-    for (getter, field) in [("LIZIZ", "LIZLLL"), ("LIZJ", "LIZJ")] {
-        result = super::chain_patch(result, |text| {
-            patch_speed_getter(text, descriptor, getter, field)
-        })?;
+    for getter in getters {
+        result = super::chain_patch(result, |text| patch_speed_getter(text, descriptor, getter))?;
     }
     Ok(result)
 }
 
-fn patch_speed_getter<'a>(
-    content: &'a str,
-    descriptor: &str,
-    getter: &str,
-    field: &str,
-) -> TransformResult<'a> {
+fn patch_speed_getter<'a>(content: &'a str, descriptor: &str, getter: &str) -> TransformResult<'a> {
     let method_pattern = Regex::new(&format!(
         r"(?ms)^\.method public static {getter}\({}\)F[ \t]*\r?\n.*?^\.end method[ \t]*\r?$",
         regex::escape(AWEME_DESCRIPTOR)
@@ -308,9 +349,19 @@ fn patch_speed_getter<'a>(
     let Some(branch) = different_item_pattern.captures(method) else {
         bail!("playback state getter {getter} has no item comparison");
     };
+    // TikTok 48.4.2 renamed both the item and speed fields. Check their owner and types.
+    let item_read = Regex::new(&format!(
+        r"(?m)^[ \t]*sget-object v0, {}->\w+:{}[ \t]*\r?$",
+        regex::escape(descriptor),
+        regex::escape(AWEME_DESCRIPTOR)
+    ))?;
+    let comparison = branch.get(0).expect("item comparison");
+    if !item_read.is_match(&method[..comparison.start()]) {
+        bail!("playback state getter {getter} has no stored item read");
+    }
     let label = &branch["same_item"];
     let same_item_read = Regex::new(&format!(
-        r"(?m)^[ \t]*{}[ \t]*\r?\n(?:(?:[ \t]*\.line [0-9]+)?[ \t]*\r?\n)*[ \t]*sget v0, {}->{field}:F[ \t]*\r?$",
+        r"(?m)^[ \t]*{}[ \t]*\r?\n(?:(?:[ \t]*\.line [0-9]+)?[ \t]*\r?\n)*[ \t]*sget v0, {}->\w+:F[ \t]*\r?$",
         regex::escape(label),
         regex::escape(descriptor)
     ))?;
@@ -327,7 +378,7 @@ fn patch_speed_getter<'a>(
     // Let an explicit choice on this item reach the player, including a reset to 1x.
     // On a different item the native menu and edge gesture need the same speed
     // that FoTok restored on the player before the first frame.
-    let entry = branch.get(0).expect("item comparison").end();
+    let entry = comparison.end();
     let mut patched_method = method.to_owned();
     patched_method.insert_str(
         entry,

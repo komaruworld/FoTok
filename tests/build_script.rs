@@ -351,6 +351,7 @@ fn fast_app_patch_plans_playback_speed_hosts() {
 
     assert!(planner_body.contains("com/ss/android/ugc/aweme/feed/panel/BaseListFragmentPanel;"));
     assert!(planner_body.contains("com/ss/android/ugc/aweme/feed/controller/PlayerController;"));
+    assert!(planner_body.contains("swipe_up_lock_persist"));
 }
 
 #[test]

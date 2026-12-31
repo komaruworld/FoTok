@@ -96,6 +96,8 @@ const FOTOK_HOOK_MARKERS: &[&[u8]] = &[
     b"Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailRootFragment;",
     b"Lcom/ss/android/ugc/aweme/prop/fragment/StickerPropDetailFragment;",
     b"Lcom/ss/android/vesdk/VECameraSettings;",
+    b"TECameraModeBase",
+    b"UploadStageTemplateCompileConfigProcessor",
     b"Lcom/ss/android/ugc/awemepushlib/manager/MessageShowHandler;",
     b"com/ss/android/ugc/aweme/app/host/AwemeHostApplication;",
     b"com/ss/android/ugc/aweme/im/chatlist/impl/ui/viewholder/v2/SessionListBaseVH;",
@@ -324,6 +326,7 @@ fn collect_signals(bytes: &[u8]) -> Vec<String> {
     let profile = classes();
     if contains(bytes, &profile.feed_panel.as_bytes()[1..])
         || contains(bytes, &profile.player.as_bytes()[1..])
+        || contains(bytes, b"swipe_up_lock_persist")
     {
         signals.push("playback-speed".to_string());
     }
@@ -546,6 +549,7 @@ LX/0COr;",
         for marker in [
             b"com/ss/android/ugc/aweme/feed/panel/BaseListFragmentPanel;".as_slice(),
             b"com/ss/android/ugc/aweme/feed/controller/PlayerController;".as_slice(),
+            b"swipe_up_lock_persist".as_slice(),
         ] {
             let signals = collect_signals(marker);
             assert!(signals.contains(&"playback-speed".to_string()));

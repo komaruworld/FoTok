@@ -977,10 +977,6 @@
 
     invoke-direct {p0, v0, v1}, Ldev/fotok/bridge/FoTokSettingsReport;->toggle(Ljava/lang/String;Z)V
 
-    const-string v0, "quick.camera2"
-
-    invoke-direct {p0, v0, v1}, Ldev/fotok/bridge/FoTokSettingsReport;->toggle(Ljava/lang/String;Z)V
-
     const-string v0, "quick.upload_quality"
 
     const/4 v2, 0x0

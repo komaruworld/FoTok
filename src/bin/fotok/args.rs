@@ -56,6 +56,12 @@ pub enum Command {
         /// Include descriptors from the FoTok class profile for the source APK version.
         #[arg(long)]
         profile: Option<PathBuf>,
+        /// Directory containing verified.txt from unoc-rs for these two APKs.
+        #[arg(long)]
+        unoc_report: Option<PathBuf>,
+        /// Apply known role removals for the target version.
+        #[arg(long, requires = "profile")]
+        to_version: Option<String>,
         /// Exit unsuccessfully after printing the report if any dependency is unresolved.
         #[arg(long)]
         require_complete: bool,

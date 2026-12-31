@@ -1309,45 +1309,11 @@
     return p0
 .end method
 
-.method public static capture(Ljava/lang/Object;)V
-    .registers 6
+.method private static capture(Ljava/lang/Object;Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;)V
+    .registers 7
 
-    .line 141
-    sget-object v0, Ldev/fotok/bridge/FoTokDeletedMessages;->context:Landroid/content/Context;
+    move-object v0, p1
 
-    .line 142
-    if-eqz v0, :cond_7e
-
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->isEnabled(Landroid/content/Context;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_7e
-
-    sget-boolean v0, Ldev/fotok/bridge/FoTokDeletedMessages;->mainProcess:Z
-
-    if-nez v0, :cond_f
-
-    goto :goto_7e
-
-    .line 146
-    :cond_f
-    invoke-static {}, Ldev/fotok/bridge/FoTokDeletedMessages;->currentAccountUid()Ljava/lang/String;
-
-    move-result-object v0
-
-    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;->from(Ljava/lang/Object;Ljava/lang/String;)Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;
-
-    move-result-object v0
-
-    .line 147
-    if-nez v0, :cond_1a
-
-    .line 148
-    return-void
-
-    .line 151
-    :cond_1a
     invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokDeletedMessages$Snapshot;->from(Ljava/lang/Object;Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;)Ldev/fotok/bridge/FoTokDeletedMessages$Snapshot;
 
     move-result-object p0
@@ -1453,27 +1419,11 @@
     .line 169
     return-void
 
-    .line 173
     :cond_73
-    sget-object v0, Ldev/fotok/bridge/FoTokDeletedMessages;->DATABASE_EXECUTOR:Ljava/util/concurrent/ExecutorService;
+    invoke-static {p0}, Ldev/fotok/bridge/FoTokDeletedMessages;->persist(Ldev/fotok/bridge/FoTokDeletedMessages$Snapshot;)V
 
-    invoke-static {p0}, Ldev/fotok/bridge/FoTokDeletedMessages$WorkerTask;->save(Ldev/fotok/bridge/FoTokDeletedMessages$Snapshot;)Ldev/fotok/bridge/FoTokDeletedMessages$WorkerTask;
-
-    move-result-object p0
-
-    invoke-interface {v0, p0}, Ljava/util/concurrent/ExecutorService;->execute(Ljava/lang/Runnable;)V
-
-    .line 174
-    return-void
-
-    .line 153
     :cond_7d
     :goto_7d
-    return-void
-
-    .line 143
-    :cond_7e
-    :goto_7e
     return-void
 .end method
 
@@ -1659,6 +1609,8 @@
     .line 514
     :cond_f
     sget-object v0, Ldev/fotok/bridge/FoTokDeletedMessages;->DATABASE_EXECUTOR:Ljava/util/concurrent/ExecutorService;
+
+    invoke-static {}, Ldev/fotok/bridge/FoTokArchiveTask;->clear()V
 
     invoke-static {p0}, Ldev/fotok/bridge/FoTokDeletedMessages$WorkerTask;->clear(Ljava/lang/String;)Ldev/fotok/bridge/FoTokDeletedMessages$WorkerTask;
 
@@ -6316,118 +6268,71 @@
 .end method
 
 .method private static observeInternal(Ljava/lang/Object;)V
-    .registers 5
+    .registers 3
 
-    .line 186
-    sget-object v0, Ldev/fotok/bridge/FoTokDeletedMessages;->context:Landroid/content/Context;
-
-    .line 187
-    if-eqz p0, :cond_54
-
-    if-eqz v0, :cond_54
-
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->isEnabled(Landroid/content/Context;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_54
-
+    if-eqz p0, :done
     sget-boolean v0, Ldev/fotok/bridge/FoTokDeletedMessages;->mainProcess:Z
-
-    if-nez v0, :cond_11
-
-    goto :goto_54
-
-    .line 191
-    :cond_11
-    const-string v0, "getConversationType"
-
-    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->invoke(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-
-    move-result-object v0
-
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->intValue(Ljava/lang/Object;)I
-
+    if-eqz v0, :done
+    sget-object v0, Ldev/fotok/bridge/FoTokDeletedMessages;->context:Landroid/content/Context;
+    if-eqz v0, :done
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->isEnabled(Landroid/content/Context;)Z
     move-result v0
+    if-eqz v0, :done
 
-    const/4 v1, 0x1
+    invoke-static {}, Ldev/fotok/bridge/FoTokDeletedMessages;->currentAccountUid()Ljava/lang/String;
+    move-result-object v0
+    if-eqz v0, :done
+    sget-object v1, Ldev/fotok/bridge/FoTokDeletedMessages;->DATABASE_EXECUTOR:Ljava/util/concurrent/ExecutorService;
+    invoke-static {v1, v0, p0}, Ldev/fotok/bridge/FoTokMessageJson;->submitArchive(Ljava/util/concurrent/Executor;Ljava/lang/String;Ljava/lang/Object;)V
 
-    if-eq v0, v1, :cond_1f
-
-    .line 192
+    :done
     return-void
+.end method
 
-    .line 194
-    :cond_1f
-    const-string v0, "isRecalled"
+.method static processOnWorker(Ljava/lang/Object;Ljava/lang/String;)V
+    .registers 6
 
-    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->invoke(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-
-    move-result-object v0
-
-    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->booleanValue(Ljava/lang/Object;)Z
-
+    sget-object v0, Ldev/fotok/bridge/FoTokDeletedMessages;->context:Landroid/content/Context;
+    if-eqz v0, :done
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->isEnabled(Landroid/content/Context;)Z
     move-result v0
+    if-eqz v0, :done
+    sget-boolean v0, Ldev/fotok/bridge/FoTokDeletedMessages;->mainProcess:Z
+    if-eqz v0, :done
+    invoke-static {p0, p1}, Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;->from(Ljava/lang/Object;Ljava/lang/String;)Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;
+    move-result-object v0
+    if-eqz v0, :done
 
-    .line 195
-    const-string v1, "isDeleted"
-
-    invoke-static {p0, v1}, Ldev/fotok/bridge/FoTokDeletedMessages;->invoke(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-
-    move-result-object v1
-
-    invoke-static {v1}, Ldev/fotok/bridge/FoTokDeletedMessages;->booleanValue(Ljava/lang/Object;)Z
-
+    check-cast p0, LX/0BVO;
+    invoke-virtual {p0}, LX/0BVO;->getMsgType()I
+    move-result v1
+    const v2, 0xc365
+    if-eq v1, v2, :recall
+    invoke-virtual {p0}, LX/0BVO;->isRecalled()Z
+    move-result v1
+    if-nez v1, :save
+    invoke-virtual {p0}, LX/0BVO;->isDeleted()Z
     move-result v1
 
-    .line 196
-    const-string v2, "getMsgType"
+    :save
+    :try_start
+    invoke-static {p0, v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->capture(Ljava/lang/Object;Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :failed
+    if-eqz v1, :done
 
-    invoke-static {p0, v2}, Ldev/fotok/bridge/FoTokDeletedMessages;->invoke(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
+    :recall
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->persistRecall(Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;)V
 
-    move-result-object v2
-
-    invoke-static {v2}, Ldev/fotok/bridge/FoTokDeletedMessages;->intValue(Ljava/lang/Object;)I
-
-    move-result v2
-
-    .line 197
-    const v3, 0xc365
-
-    if-nez v0, :cond_4b
-
-    if-nez v1, :cond_4b
-
-    if-ne v2, v3, :cond_47
-
-    goto :goto_4b
-
-    .line 204
-    :cond_47
-    invoke-static {p0}, Ldev/fotok/bridge/FoTokDeletedMessages;->capture(Ljava/lang/Object;)V
-
-    .line 205
+    :done
     return-void
 
-    .line 198
-    :cond_4b
-    :goto_4b
-    if-eq v2, v3, :cond_50
-
-    .line 199
-    invoke-static {p0}, Ldev/fotok/bridge/FoTokDeletedMessages;->capture(Ljava/lang/Object;)V
-
-    .line 201
-    :cond_50
-    invoke-static {p0}, Ldev/fotok/bridge/FoTokDeletedMessages;->markRecalled(Ljava/lang/Object;)V
-
-    .line 202
-    return-void
-
-    .line 189
-    :cond_54
-    :goto_54
-    return-void
+    :failed
+    move-exception v2
+    if-eqz v1, :rethrow
+    invoke-static {v0}, Ldev/fotok/bridge/FoTokDeletedMessages;->persistRecall(Ldev/fotok/bridge/FoTokDeletedMessages$MessageIdentity;)V
+    :rethrow
+    throw v2
 .end method
 
 .method private static openSnapshot(Landroid/content/Context;Ldev/fotok/bridge/FoTokDeletedMessages$Snapshot;)V

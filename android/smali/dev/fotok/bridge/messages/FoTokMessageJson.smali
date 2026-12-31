@@ -4,8 +4,6 @@
 
 .field private static volatile lastMessage:Ljava/lang/Object;
 
-.field private static volatile lastArchivedMessage:Ljava/lang/Object;
-
 .field private static final mediaInfoByMessage:Ljava/util/Map;
 
 .method static constructor <clinit>()V
@@ -2854,6 +2852,7 @@
     sget-object v0, Ldev/fotok/bridge/FoTokMessageJson;->mediaInfoByMessage:Ljava/util/Map;
 
     invoke-interface {v0, p0, p1}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
     :try_end
     .catchall {:try_start .. :try_end} :catchall
 
@@ -2896,31 +2895,71 @@
 
     if-ne v0, v1, :remember_only
 
-    invoke-virtual {p0}, LX/0BVO;->isRecalled()Z
-
-    move-result v0
-
-    if-nez v0, :archive
-
-    invoke-virtual {p0}, LX/0BVO;->isDeleted()Z
-
-    move-result v0
-
-    if-nez v0, :archive
-
-    sget-object v0, Ldev/fotok/bridge/FoTokMessageJson;->lastArchivedMessage:Ljava/lang/Object;
-
-    if-eq v0, p0, :remember_only
-
-    sput-object p0, Ldev/fotok/bridge/FoTokMessageJson;->lastArchivedMessage:Ljava/lang/Object;
-
-    :archive
     invoke-static {p0}, Ldev/fotok/bridge/FoTokDeletedMessages;->observe(Ljava/lang/Object;)V
 
     :remember_only
     sput-object p0, Ldev/fotok/bridge/FoTokMessageJson;->lastMessage:Ljava/lang/Object;
 
     :done
+    return-void
+.end method
+
+.method static archiveMedia(Ljava/lang/Object;)Ljava/lang/Object;
+    .registers 2
+
+    sget-object v0, Ldev/fotok/bridge/FoTokMessageJson;->mediaInfoByMessage:Ljava/util/Map;
+    invoke-interface {v0, p0}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v0
+    return-object v0
+.end method
+
+.method static copyForArchive(Ljava/lang/Object;)Ljava/lang/Object;
+    .registers 3
+
+    check-cast p0, LX/0BVO;
+    invoke-virtual {p0}, LX/0BVO;->clone()LX/0BVO;
+    move-result-object v0
+    if-eqz v0, :done
+
+    sget-object v1, Ldev/fotok/bridge/FoTokMessageJson;->mediaInfoByMessage:Ljava/util/Map;
+    invoke-interface {v1, p0}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object p0
+    if-eqz p0, :done
+    invoke-interface {v1, v0, p0}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    :done
+    return-object v0
+.end method
+
+.method static submitArchive(Ljava/util/concurrent/Executor;Ljava/lang/String;Ljava/lang/Object;)V
+    .registers 18
+
+    move-object/from16 v0, p0
+    move-object/from16 v1, p1
+    move-object/from16 v2, p2
+    check-cast v2, LX/0BVO;
+    invoke-virtual {v2}, LX/0BVO;->getConversationId()Ljava/lang/String;
+    move-result-object v3
+    invoke-virtual {v2}, LX/0BVO;->getUuid()Ljava/lang/String;
+    move-result-object v4
+    invoke-virtual {v2}, LX/0BVO;->getMsgId()J
+    move-result-wide v5
+    invoke-virtual {v2}, LX/0BVO;->getVersion()J
+    move-result-wide v7
+    invoke-virtual {v2}, LX/0BVO;->getMsgType()I
+    move-result v9
+    invoke-virtual {v2}, LX/0BVO;->isRecalled()Z
+    move-result v10
+    invoke-virtual {v2}, LX/0BVO;->isDeleted()Z
+    move-result v11
+    invoke-virtual {v2}, LX/0BVO;->getContent()Ljava/lang/String;
+    move-result-object v12
+    invoke-virtual {v2}, LX/0BVO;->getContentPB()Lokio/ByteString;
+    move-result-object v13
+    invoke-virtual {v2}, LX/0BVO;->getAttachments()Ljava/util/List;
+    move-result-object v14
+
+    invoke-static/range {v0 .. v14}, Ldev/fotok/bridge/FoTokArchiveTask;->submit(Ljava/util/concurrent/Executor;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;JJIZZLjava/lang/String;Ljava/lang/Object;Ljava/util/List;)V
     return-void
 .end method
 

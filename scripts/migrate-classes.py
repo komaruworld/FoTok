@@ -62,6 +62,9 @@ def fotok_matches(report):
             "matched",
             "role_matched",
             "unique_member_shape",
+            "unoc_verified",
+            "unique_constructor",
+            "unique_linked_return",
             "rss_getter_contract",
             "rss_protocol_contract",
         } and not finding.get("contract_error"):
@@ -69,6 +72,33 @@ def fotok_matches(report):
             if not isinstance(target, str) or not DESCRIPTOR.fullmatch(target):
                 raise ValueError(f"{old}: invalid FoTok target")
             yield old, target, old
+
+
+def source_hooks(profile, version):
+    hooks = profile.get("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError("invalid hooks in source profile")
+    if profile["tiktok_version"] == "48.0.4" or version == "48.4.2":
+        # Hook roles are the original template descriptors. The first 48.x
+        # profile stores their translations in a separate file.
+        path = ROOT / "compat" / "48.0.4" / "hooks.json"
+        bundled = json.loads(path.read_text(encoding="utf-8"))
+        if not hooks and profile["tiktok_version"] == "48.0.4":
+            hooks = bundled
+        elif not hooks and profile["tiktok_version"] == "47.1.3":
+            hooks = {role: role for role in bundled}
+        if hooks.keys() != bundled.keys():
+            raise ValueError("source hook roles do not match the bundled hooks")
+    for role, name in hooks.items():
+        if not (
+            DESCRIPTOR.fullmatch(role)
+            and isinstance(name, str)
+            and DESCRIPTOR.fullmatch(name)
+        ):
+            raise ValueError(f"invalid source hook {role!r}")
+    if len(set(hooks.values())) != len(hooks):
+        raise ValueError("multiple hooks use the same source class")
+    return hooks
 
 
 def migrate(profile, pairs, version, reviewed):
@@ -94,11 +124,16 @@ def migrate(profile, pairs, version, reviewed):
         for value in classes.values()
     ):
         raise ValueError("invalid class descriptor in source profile")
-    if not isinstance(reviewed, dict) or reviewed.keys() - classes.keys():
+    hooks = profile["hooks"]
+    for role in hooks.keys() & classes.keys():
+        if hooks[role] != classes[role]:
+            raise ValueError(f"hook and template disagree for {role}")
+    roles = {**classes, **hooks}
+    if not isinstance(reviewed, dict) or reviewed.keys() - roles.keys():
         raise ValueError(
             "manual decisions must map known class roles to target descriptors"
         )
-    wanted = set(classes.values())
+    wanted = set(roles.values())
     matches = {}
     seen_targets = {}
     ambiguous_targets = set()
@@ -110,7 +145,7 @@ def migrate(profile, pairs, version, reviewed):
 
     updated = {}
     failures = []
-    for role, old in classes.items():
+    for role, old in roles.items():
         if role in reviewed:
             target = reviewed[role]
             if not isinstance(target, str) or not DESCRIPTOR.fullmatch(target):
@@ -131,8 +166,17 @@ def migrate(profile, pairs, version, reviewed):
             raise ValueError(f"{role}: unsupported target class descriptor {name!r}")
     if len({updated[role] for role in legacy}) != len(legacy):
         raise ValueError("multiple roles resolve to the same target class")
-    migrated = {"tiktok_version": version, "classes": updated}
-    if "bridge_adapter" in profile:
+    migrated = {
+        "tiktok_version": version,
+        "classes": {role: updated[role] for role in classes},
+    }
+    if hooks:
+        if len(set(updated.values())) != len(updated):
+            raise ValueError("multiple hook or class roles resolve to the same target")
+        migrated["hooks"] = {role: updated[role] for role in hooks}
+    if version == "48.4.2":
+        migrated["bridge_adapter"] = version
+    elif "bridge_adapter" in profile:
         migrated["bridge_adapter"] = profile["bridge_adapter"]
     return migrated
 
@@ -218,15 +262,17 @@ def main():
     pairs = (
         fotok_matches(args.fotok_report) if args.fotok_report else read_matches(report)
     )
+    profile["hooks"] = source_hooks(profile, args.to_version)
     updated = migrate(profile, pairs, args.to_version, reviewed)
     write_profile(args.out, updated)
-    for role, new in updated["classes"].items():
+    old_roles = {**profile["classes"], **profile["hooks"]}
+    for role, new in {**updated["classes"], **updated.get("hooks", {})}.items():
         source = (
             "manual"
             if role in reviewed
             else ("FoTok" if args.fotok_report else "unoc-rs")
         )
-        print(f"{role}: {profile['classes'].get(role, role)} -> {new} ({source})")
+        print(f"{role}: {old_roles.get(role, role)} -> {new} ({source})")
     print(f"{profile['tiktok_version']} -> {args.to_version}: {args.out}")
 
 

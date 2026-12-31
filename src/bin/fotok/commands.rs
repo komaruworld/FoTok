@@ -32,13 +32,20 @@ pub fn run(cli: Cli) -> Result<()> {
             new,
             smali,
             profile,
+            unoc_report,
+            to_version,
             require_complete,
         } => {
             let mut descriptors = crate::dex::dex_patcher::class_index::dependencies(&smali)?;
             if let Some(profile) = profile {
-                descriptors.include_profile(&profile)?;
+                descriptors.include_profile(&profile, to_version.as_deref())?;
             }
-            let report = crate::dex::dex_patcher::class_index::compare(&old, &new, &descriptors)?;
+            let report = crate::dex::dex_patcher::class_index::compare(
+                &old,
+                &new,
+                &descriptors,
+                unoc_report.as_deref(),
+            )?;
             println!("{}", serde_json::to_string_pretty(&report)?);
             let matched = report
                 .values()

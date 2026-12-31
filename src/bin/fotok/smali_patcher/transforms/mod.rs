@@ -2,6 +2,7 @@ mod appearance;
 mod avatar;
 mod bubbles;
 mod camera;
+mod camera_session;
 mod comment_images;
 mod comments;
 mod compatibility;
@@ -177,9 +178,14 @@ impl PatchPipeline {
             ),
             transform("select Camera2 for recording", patch_fotok_camera_type),
             transform(
+                "submit Camera2 video bursts",
+                camera_session::patch_camera_session,
+            ),
+            transform(
                 "apply Camera2 quality to every recorder path",
                 patch_fotok_recording_quality,
             ),
+            transform("preserve story source quality", camera::patch_story_quality),
             transform(
                 "enable hold-and-slide 2x lock",
                 patch_fotok_long_press_speed_lock,

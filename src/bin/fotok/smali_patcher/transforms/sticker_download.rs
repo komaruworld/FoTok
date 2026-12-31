@@ -126,11 +126,13 @@ fn patch_fotok_comment_sticker_download_popup(content: &str) -> TransformResult<
             return Ok((content.into(), 0));
         }
         if content.contains(COMMENT_STICKER_POPUP_CALL) {
-            anyhow::bail!("partial 48.0.4 sticker popup hook");
+            anyhow::bail!("partial 48.x sticker popup hook");
         }
         let field = comment_sticker_popup_field(content)?;
+        // The next listener call reads v3 in 48.4.2 and v7 in 48.0.4.
+        // Both popup branches have finished using v8 after building the rows.
         let replacement = format!(
-            "    iget-object v2, v6, {field}\n\n    invoke-virtual {{v1}}, Landroid/view/View;->getContext()Landroid/content/Context;\n\n    move-result-object v3\n\n    invoke-static {{v1, v3, v2}}, {COMMENT_STICKER_POPUP_CALL}\n\n    move-result-object v1\n\n{anchor}"
+            "    iget-object v2, v6, {field}\n\n    invoke-virtual {{v1}}, Landroid/view/View;->getContext()Landroid/content/Context;\n\n    move-result-object v8\n\n    invoke-static {{v1, v8, v2}}, {COMMENT_STICKER_POPUP_CALL}\n\n    move-result-object v1\n\n{anchor}"
         );
         return Ok((content.replace(anchor, &replacement).into(), 2));
     }

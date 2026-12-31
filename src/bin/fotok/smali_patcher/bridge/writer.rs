@@ -184,7 +184,9 @@ fn render_bridge_smali(name: &str, content: &str, version: &str, library: &str) 
     if name == "FoTokDynamicColors.smali" {
         return Ok(crate::wallpaper::render_lookup(&rendered));
     }
-    if crate::class_profile::tiktok_version() == "48.4.2" {
+    let tiktok_version = crate::class_profile::tiktok_version();
+    let rendered = super::resources::render(name, rendered, tiktok_version)?;
+    if tiktok_version == "48.4.2" {
         return Ok(render_members_4842(name, rendered));
     }
     Ok(rendered)

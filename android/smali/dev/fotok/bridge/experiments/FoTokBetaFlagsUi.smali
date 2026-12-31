@@ -231,25 +231,6 @@
 
     invoke-static {p0, v5, v0}, Ldev/fotok/bridge/FoTokBetaFlagsUi;->addProfileBannerToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Z)V
 
-    move-object v6, p0
-    const-string v7, "Camera2"
-    const-string v8, "Автовыбор качества до 4K/60 при записи видео в TikTok"
-    const-string v9, "fotok.quick.camera2"
-    const/4 v10, 0x1
-    move v11, v0
-    invoke-static/range {v6 .. v11}, Ldev/fotok/bridge/FoTokUi;->toggleRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Landroid/view/View;
-    move-result-object v6
-    invoke-virtual {v5, v6}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
-    const-string v6, "Запись Camera2"
-    const-string v7, "4K и высокие частоты кадров"
-    new-instance v8, Ldev/fotok/bridge/FoTokSectionClick;
-    const-string v9, "camera"
-    invoke-direct {v8, p0, v9}, Ldev/fotok/bridge/FoTokSectionClick;-><init>(Landroid/content/Context;Ljava/lang/String;)V
-    invoke-static {p0, v6, v7, v8, v0}, Ldev/fotok/bridge/FoTokUi;->actionRow(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Landroid/view/View$OnClickListener;Z)Landroid/view/View;
-    move-result-object v6
-    invoke-virtual {v5, v6}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
     invoke-virtual {v4, v5}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
     invoke-static {p0, v4, v2}, Ldev/fotok/bridge/FoTokUi;->addGap(Landroid/content/Context;Landroid/widget/LinearLayout;I)V

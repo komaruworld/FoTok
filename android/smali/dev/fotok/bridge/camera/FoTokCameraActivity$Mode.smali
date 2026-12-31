@@ -1,14 +1,21 @@
 .class final Ldev/fotok/bridge/FoTokCameraActivity$Mode;
 .super Ljava/lang/Object;
 .source "FoTokCameraActivity.java"
+
+# interfaces
 .implements Ljava/lang/Comparable;
+
+
+# annotations
 .annotation system Ldalvik/annotation/EnclosingClass;
     value = Ldev/fotok/bridge/FoTokCameraActivity;
 .end annotation
+
 .annotation system Ldalvik/annotation/InnerClass;
     accessFlags = 0x18
     name = "Mode"
 .end annotation
+
 .annotation system Ldalvik/annotation/Signature;
     value = {
         "Ljava/lang/Object;",
@@ -19,6 +26,7 @@
 .end annotation
 
 
+# instance fields
 .field final bitrate:I
 
 .field final codec:I
@@ -46,6 +54,7 @@
 .field final size:Landroid/util/Size;
 
 
+# direct methods
 .method constructor <init>(Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;ZII)V
     .registers 10
     .annotation system Ldalvik/annotation/Signature;
@@ -85,8 +94,9 @@
 .end method
 
 
+# virtual methods
 .method public compareTo(Ldev/fotok/bridge/FoTokCameraActivity$Mode;)I
-    .registers 4
+    .registers 7
 
     iget-boolean v0, p0, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->front:Z
 
@@ -107,7 +117,62 @@
     move-result v0
 
     :cond_12
-    if-nez v0, :cond_24
+    if-nez v0, :cond_3d
+
+    iget-object v0, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
+
+    invoke-virtual {v0}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v0
+
+    check-cast v0, Ljava/lang/Integer;
+
+    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
+
+    move-result v0
+
+    const/4 v1, 0x1
+
+    const/4 v2, 0x0
+
+    const/16 v3, 0x78
+
+    if-ne v0, v3, :cond_28
+
+    move v0, v1
+
+    goto :goto_29
+
+    :cond_28
+    move v0, v2
+
+    :goto_29
+    iget-object v4, p0, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
+
+    invoke-virtual {v4}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v4
+
+    check-cast v4, Ljava/lang/Integer;
+
+    invoke-virtual {v4}, Ljava/lang/Integer;->intValue()I
+
+    move-result v4
+
+    if-ne v4, v3, :cond_38
+
+    goto :goto_39
+
+    :cond_38
+    move v1, v2
+
+    :goto_39
+    invoke-static {v0, v1}, Ljava/lang/Boolean;->compare(ZZ)I
+
+    move-result v0
+
+    :cond_3d
+    if-nez v0, :cond_4f
 
     iget-object v0, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->size:Landroid/util/Size;
 
@@ -125,8 +190,27 @@
 
     move-result v0
 
-    :cond_24
-    if-nez v0, :cond_42
+    :cond_4f
+    if-nez v0, :cond_61
+
+    iget-object v0, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->size:Landroid/util/Size;
+
+    invoke-virtual {v0}, Landroid/util/Size;->getHeight()I
+
+    move-result v0
+
+    iget-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->size:Landroid/util/Size;
+
+    invoke-virtual {v1}, Landroid/util/Size;->getHeight()I
+
+    move-result v1
+
+    invoke-static {v0, v1}, Ljava/lang/Integer;->compare(II)I
+
+    move-result v0
+
+    :cond_61
+    if-nez v0, :cond_7f
 
     iget-object p1, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
 
@@ -156,7 +240,7 @@
 
     move-result v0
 
-    :cond_42
+    :cond_7f
     return v0
 .end method
 
@@ -181,7 +265,7 @@
 .end method
 
 .method public toString()Ljava/lang/String;
-    .registers 4
+    .registers 5
 
     new-instance v0, Ljava/lang/StringBuilder;
 
@@ -247,6 +331,32 @@
 
     move-result-object v0
 
+    iget-object v2, p0, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
+
+    invoke-virtual {v2}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+
+    move-result-object v2
+
+    check-cast v2, Ljava/lang/Integer;
+
+    iget-object v3, p0, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
+
+    invoke-virtual {v3}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v3
+
+    invoke-virtual {v2, v3}, Ljava/lang/Integer;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_53
+
+    goto :goto_55
+
+    :cond_53
+    const-string v1, " \u00b7 \u0434\u043e "
+
+    :goto_55
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v0

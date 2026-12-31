@@ -179,7 +179,7 @@
     move v2, p1
 
     const-string v3, "icon_doc_on_doc"
-    const v4, 0x7f0106ae
+    const v4, 0x7f0106ba
     invoke-static {v3, v4}, Ldev/fotok/bridge/FoTokResources;->rawIcon(Ljava/lang/String;I)I
     move-result v3
 

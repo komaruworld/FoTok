@@ -7,6 +7,7 @@ use zip::ZipArchive;
 
 mod rss;
 mod settings;
+mod verified;
 use settings::{Role, Settings};
 
 type Key = [u8; 20];
@@ -19,8 +20,12 @@ pub(crate) struct Dependencies {
 }
 
 impl Dependencies {
-    pub(crate) fn include_profile(&mut self, path: &Path) -> Result<()> {
-        let classes = crate::class_profile::read(path)?;
+    pub(crate) fn include_profile(&mut self, path: &Path, to_version: Option<&str>) -> Result<()> {
+        let mut classes = crate::class_profile::migration_classes(path)?;
+        // 48.4.2 has one photo-comment host. Direct smali references are still required.
+        if to_version == Some("48.4.2") {
+            classes.photo_comment_like_v2 = None;
+        }
         let current_name =
             |name: String| classes.template_classes.get(&name).cloned().unwrap_or(name);
         self.names = std::mem::take(&mut self.names)
@@ -377,6 +382,11 @@ fn dex(
                 let flags = read_uleb128(bytes, &mut cursor)?;
                 let code = read_uleb128(bytes, &mut cursor)? as usize;
                 let entry = checked_item(&tables.methods, method)?;
+                if entry.name == "<init>"
+                    && let Some(index) = &mut member_index.constructors
+                {
+                    index.record(class, &entry.descriptor);
+                }
                 if class == rss::BUILTIN {
                     member_index
                         .rss
@@ -531,6 +541,7 @@ type Definitions = HashMap<String, Option<u32>>;
 
 #[derive(Default)]
 struct MemberIndex {
+    constructors: Option<verified::Constructors>,
     owners: HashSet<String>,
     entries: HashMap<String, BTreeMap<String, Vec<String>>>,
     rss: rss::Contracts,
@@ -570,10 +581,13 @@ pub(crate) fn compare(
     old: &Path,
     new: &Path,
     wanted: &Dependencies,
+    unoc_report: Option<&Path>,
 ) -> Result<BTreeMap<String, Finding>> {
+    let verified = unoc_report.map(verified::Evidence::read).transpose()?;
     let mut source = Source::default();
     let mut old_members = MemberIndex {
         owners: wanted.names.iter().cloned().collect(),
+        constructors: verified.as_ref().map(|_| Default::default()),
         ..Default::default()
     };
     let (old_defs, old_roles) = scan(old, &mut old_members, |key, refs| {
@@ -582,6 +596,10 @@ pub(crate) fn compare(
     drop(source.keys);
     let mut target = Target::default();
     let mut new_members = MemberIndex::default();
+    if let Some(evidence) = &verified {
+        new_members.constructors = Some(Default::default());
+        new_members.owners = evidence.target_owners(&wanted.names);
+    }
     let (new_defs, new_roles) = scan(new, &mut new_members, |key, refs| {
         let Some(sites) = source.sites.get(&key) else {
             return;
@@ -673,6 +691,15 @@ pub(crate) fn compare(
         &new_defs,
         &mut result,
     );
+    if let Some(evidence) = &verified {
+        evidence.combine(
+            &old_members,
+            &new_members,
+            &old_defs,
+            &new_defs,
+            &mut result,
+        );
+    }
     drop(new_members);
     for finding in result.values_mut() {
         if finding.contract_error.is_some() && finding.status != "role_recovered" {
@@ -693,6 +720,15 @@ pub(crate) fn compare(
             &new_defs,
             &mut result,
         );
+        if let Some(evidence) = &verified {
+            evidence.link_returns(
+                &old_members,
+                &target_members,
+                &old_defs,
+                &new_defs,
+                &mut result,
+            );
+        }
     }
     let mut sources = HashMap::<String, BTreeSet<String>>::new();
     for (source, finding) in &result {
@@ -773,7 +809,7 @@ fn propagate_members(
                 if findings.get(left).is_some_and(|f| {
                     f.target.is_none()
                         && f.contract_error.is_none()
-                        && f.status != "conflicting_role"
+                        && !matches!(f.status, "conflicting_role" | "conflicting_evidence")
                 }) && old_defs.get(left).is_some_and(Option::is_some)
                     && old_defs.get(left) == new_defs.get(right)
                 {

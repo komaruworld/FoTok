@@ -993,6 +993,12 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ),
     ("FoTokMessageJson.smali", FOTOK_MESSAGE_JSON_SMALI),
     (
+        "FoTokArchiveTask.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/messages/FoTokArchiveTask.smali"
+        ),
+    ),
+    (
         "FoTokJsonText.smali",
         include_str!(
             "../../../../../android/smali/dev/fotok/bridge/diagnostics/FoTokJsonText.smali"
@@ -1422,6 +1428,22 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
     ("FoTokHookTools.smali", FOTOK_HOOK_TOOLS_SMALI),
     ("FoTokCamera60Fps.smali", FOTOK_CAMERA_60_FPS_SMALI),
     (
+        "FoTokDirectVideo.smali",
+        include_str!("../../../../../android/smali/dev/fotok/bridge/camera/FoTokDirectVideo.smali"),
+    ),
+    (
+        "FoTokNativeCamera.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/camera/FoTokNativeCamera.smali"
+        ),
+    ),
+    (
+        "FoTokNativeCamera$1.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/camera/FoTokNativeCamera$1.smali"
+        ),
+    ),
+    (
         "FoTokRecordingQuality.smali",
         include_str!(
             "../../../../../android/smali/dev/fotok/bridge/feed/FoTokRecordingQuality.smali"
@@ -1449,6 +1471,18 @@ pub(in crate::smali_patcher) const BRIDGE_SMALI_FILES: &[(&str, &str)] = &[
         "FoTokCameraActivity$Mode.smali",
         include_str!(
             "../../../../../android/smali/dev/fotok/bridge/camera/FoTokCameraActivity$Mode.smali"
+        ),
+    ),
+    (
+        "FoTokCameraActivity$VideoReport.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/camera/FoTokCameraActivity$VideoReport.smali"
+        ),
+    ),
+    (
+        "FoTokCameraActivity$VideoReport$1.smali",
+        include_str!(
+            "../../../../../android/smali/dev/fotok/bridge/camera/FoTokCameraActivity$VideoReport$1.smali"
         ),
     ),
     ("FoTokCopyUidAction.smali", FOTOK_COPY_UID_ACTION_SMALI),

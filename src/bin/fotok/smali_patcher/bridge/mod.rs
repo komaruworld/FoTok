@@ -3,6 +3,7 @@ pub(super) mod class_names;
 mod localization;
 mod obfuscation;
 mod privacy;
+mod resources;
 mod writer;
 
 pub(super) use catalog::{BRIDGE_SMALI_FILES, OBSOLETE_BRIDGE_SMALI_FILES};

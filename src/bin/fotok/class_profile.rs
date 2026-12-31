@@ -36,8 +36,28 @@ pub(crate) struct Classes {
     pub template_classes: BTreeMap<String, String>,
 }
 
+#[cfg(test)]
 pub(crate) fn read(path: &Path) -> Result<Classes> {
     read_profile(path).map(|profile| profile.classes)
+}
+
+pub(crate) fn migration_classes(path: &Path) -> Result<Classes> {
+    let profile = read_profile(path)?;
+    let mut classes = profile.classes;
+    let hooks = if profile.hooks.is_empty() && profile.tiktok_version == "48.0.4" {
+        bundled_hooks().clone()
+    } else {
+        profile.hooks
+    };
+    for (role, target) in hooks {
+        if let Some(previous) = classes
+            .template_classes
+            .insert(role.clone(), target.clone())
+        {
+            ensure!(previous == target, "hook and template disagree for {role}");
+        }
+    }
+    Ok(classes)
 }
 
 fn read_profile(path: &Path) -> Result<Profile> {
@@ -64,15 +84,19 @@ pub(crate) fn hook_classes() -> &'static BTreeMap<String, String> {
     if tiktok_version() == "48.4.2" {
         return &profile().hooks;
     }
-    static HOOKS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     static EMPTY: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     if tiktok_version() == "48.0.4" {
-        HOOKS.get_or_init(|| {
-            serde_json::from_str(include_str!("../../../compat/48.0.4/hooks.json")).unwrap()
-        })
+        bundled_hooks()
     } else {
         EMPTY.get_or_init(BTreeMap::new)
     }
+}
+
+fn bundled_hooks() -> &'static BTreeMap<String, String> {
+    static HOOKS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    HOOKS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../compat/48.0.4/hooks.json")).unwrap()
+    })
 }
 
 pub(crate) fn bridge_adapter_dir(project_root: &Path) -> PathBuf {
@@ -108,6 +132,13 @@ fn parse(json: &str) -> Result<Profile> {
         );
     }
     let classes = &profile.classes;
+    let mut hooks = HashSet::new();
+    for (role, target) in &profile.hooks {
+        ensure!(hooks.insert(target), "multiple hooks use {target}");
+        if let Some(class) = classes.template_classes.get(role) {
+            ensure!(class == target, "hook and template disagree for {role}");
+        }
+    }
     ensure!(
         profile.tiktok_version == "48.4.2" || classes.photo_comment_like_v2.is_some(),
         "missing photo_comment_like_v2"
@@ -116,6 +147,8 @@ fn parse(json: &str) -> Result<Profile> {
     for descriptor in classes
         .template_classes
         .keys()
+        .chain(profile.hooks.keys())
+        .chain(profile.hooks.values())
         .map(String::as_str)
         .chain(classes.descriptors())
     {
@@ -169,6 +202,34 @@ impl Classes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migration_includes_hooks_without_duplicating_template_roles() {
+        for (version, count) in [("48.0.4", 274), ("48.4.2", 273)] {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("compat/{version}.json"));
+            let classes = migration_classes(&path).unwrap();
+            assert_eq!(classes.descriptors().collect::<HashSet<_>>().len(), count);
+            assert!(
+                bundled_hooks()
+                    .keys()
+                    .all(|role| classes.template_classes.contains_key(role))
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_hook_profiles_fail_before_matching() {
+        let profile: serde_json::Value = serde_json::from_str(DEFAULT_PROFILE).unwrap();
+        for hooks in [
+            serde_json::json!({"LX/A;": "invalid"}),
+            serde_json::json!({"LX/A;": "LX/B;", "LX/C;": "LX/B;"}),
+            serde_json::json!({"LX/05yG;": "LX/Other;"}),
+        ] {
+            let mut input = profile.clone();
+            input["hooks"] = hooks;
+            assert!(parse(&input.to_string()).is_err());
+        }
+    }
 
     #[test]
     fn hooks_4842_cover_previous_roles_without_aliases() {

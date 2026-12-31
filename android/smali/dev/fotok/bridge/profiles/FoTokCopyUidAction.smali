@@ -16,7 +16,7 @@
     :uid_ready
     sget-object v2, Ldev/fotok/bridge/FoTokCopyUidType;->INSTANCE:Ldev/fotok/bridge/FoTokCopyUidType;
 
-    const v3, 0x7f112953
+    sget v3, Landroid/R$string;->copy:I
 
     invoke-static {v2, v3}, Ldev/fotok/bridge/FoTokTikTokApi;->createCopyUidAction(LX/0nOL;I)LX/0nk1;
 

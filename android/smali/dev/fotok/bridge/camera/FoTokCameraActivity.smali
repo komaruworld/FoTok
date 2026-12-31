@@ -1,17 +1,24 @@
 .class public final Ldev/fotok/bridge/FoTokCameraActivity;
 .super Landroid/app/Activity;
 .source "FoTokCameraActivity.java"
+
+# interfaces
 .implements Landroid/view/TextureView$SurfaceTextureListener;
 .implements Landroid/widget/AdapterView$OnItemSelectedListener;
 .implements Landroid/view/View$OnClickListener;
 .implements Landroid/media/MediaRecorder$OnErrorListener;
+
+
+# annotations
 .annotation system Ldalvik/annotation/MemberClasses;
     value = {
-        Ldev/fotok/bridge/FoTokCameraActivity$Mode;
+        Ldev/fotok/bridge/FoTokCameraActivity$Mode;,
+        Ldev/fotok/bridge/FoTokCameraActivity$VideoReport;
     }
 .end annotation
 
 
+# instance fields
 .field private active:Z
 
 .field private device:Landroid/hardware/camera2/CameraDevice;
@@ -40,11 +47,15 @@
 
 .field private recording:Z
 
+.field private resultGeneration:I
+
 .field private selector:Landroid/widget/Spinner;
 
 .field private session:Landroid/hardware/camera2/CameraCaptureSession;
 
 .field private sessionGeneration:I
+
+.field private sound:Landroid/widget/CheckBox;
 
 .field private status:Landroid/widget/TextView;
 
@@ -53,6 +64,7 @@
 .field private video:Landroid/net/Uri;
 
 
+# direct methods
 .method public constructor <init>()V
     .registers 2
 
@@ -75,12 +87,43 @@
     return p0
 .end method
 
+.method static synthetic access$1000(Ldev/fotok/bridge/FoTokCameraActivity;)Landroid/widget/TextView;
+    .registers 1
+
+    iget-object p0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
+
+    return-object p0
+.end method
+
 .method static synthetic access$102(Ldev/fotok/bridge/FoTokCameraActivity;Landroid/hardware/camera2/CameraDevice;)Landroid/hardware/camera2/CameraDevice;
     .registers 2
 
     iput-object p1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->device:Landroid/hardware/camera2/CameraDevice;
 
     return-object p1
+.end method
+
+.method static synthetic access$1100(Ldev/fotok/bridge/FoTokCameraActivity;Landroid/net/Uri;)Ljava/lang/String;
+    .registers 2
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/io/IOException;
+        }
+    .end annotation
+
+    invoke-direct {p0, p1}, Ldev/fotok/bridge/FoTokCameraActivity;->measureVideo(Landroid/net/Uri;)Ljava/lang/String;
+
+    move-result-object p0
+
+    return-object p0
+.end method
+
+.method static synthetic access$1300(Ldev/fotok/bridge/FoTokCameraActivity;)I
+    .registers 1
+
+    iget p0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->resultGeneration:I
+
+    return p0
 .end method
 
 .method static synthetic access$200(Ldev/fotok/bridge/FoTokCameraActivity;Ldev/fotok/bridge/FoTokCameraActivity$Mode;Z)V
@@ -139,16 +182,16 @@
     return-object p0
 .end method
 
-.method static synthetic access$900(Ldev/fotok/bridge/FoTokCameraActivity;)Landroid/widget/TextView;
+.method static synthetic access$900(Ldev/fotok/bridge/FoTokCameraActivity;)Landroid/widget/CheckBox;
     .registers 1
 
-    iget-object p0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
+    iget-object p0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
 
     return-object p0
 .end method
 
 .method private static addMode(Ljava/util/List;[Landroid/media/MediaCodecInfo;Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;Z)V
-    .registers 27
+    .registers 29
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "(",
@@ -166,27 +209,11 @@
         }
     .end annotation
 
-    move-object/from16 v0, p1
+    move-object/from16 v0, p0
+
+    move-object/from16 v1, p1
 
     invoke-virtual/range {p7 .. p7}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
-
-    move-result-object v1
-
-    check-cast v1, Ljava/lang/Integer;
-
-    invoke-virtual {v1}, Ljava/lang/Integer;->intValue()I
-
-    move-result v1
-
-    const/16 v2, 0x18
-
-    if-lt v1, v2, :cond_df
-
-    const/16 v2, 0xf0
-
-    if-gt v1, v2, :cond_df
-
-    invoke-virtual/range {p7 .. p7}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
 
     move-result-object v2
 
@@ -196,234 +223,429 @@
 
     move-result v2
 
-    if-eq v2, v1, :cond_22
-
-    goto/16 :goto_df
-
-    :cond_22
-    const-string v2, "video/hevc"
-
-    const-string v3, "video/avc"
-
-    filled-new-array {v3, v2}, [Ljava/lang/String;
-
-    move-result-object v2
+    nop
 
     const/4 v4, 0x0
 
-    move v5, v4
+    :goto_10
+    invoke-interface {v0}, Ljava/util/List;->size()I
 
-    :goto_2c
-    const/4 v6, 0x2
+    move-result v5
 
-    if-ge v5, v6, :cond_de
+    if-ge v4, v5, :cond_5e
 
-    aget-object v7, v2, v5
+    invoke-interface {v0, v4}, Ljava/util/List;->get(I)Ljava/lang/Object;
 
-    array-length v8, v0
+    move-result-object v5
 
-    move v9, v4
+    check-cast v5, Ldev/fotok/bridge/FoTokCameraActivity$Mode;
 
-    :goto_33
-    if-ge v9, v8, :cond_d8
+    iget-object v6, v5, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->id:Ljava/lang/String;
 
-    aget-object v10, v0, v9
+    move-object/from16 v8, p2
 
-    invoke-virtual {v10}, Landroid/media/MediaCodecInfo;->isEncoder()Z
+    invoke-virtual {v8, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    move-result v11
+    move-result v6
 
-    if-eqz v11, :cond_d2
+    if-eqz v6, :cond_59
 
-    invoke-virtual {v10}, Landroid/media/MediaCodecInfo;->getSupportedTypes()[Ljava/lang/String;
+    iget-object v6, v5, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->size:Landroid/util/Size;
 
-    move-result-object v11
+    move-object/from16 v11, p5
 
-    invoke-static {v11}, Ljava/util/Arrays;->asList([Ljava/lang/Object;)Ljava/util/List;
+    invoke-virtual {v11, v6}, Landroid/util/Size;->equals(Ljava/lang/Object;)Z
 
-    move-result-object v11
+    move-result v6
 
-    invoke-interface {v11, v7}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
+    if-eqz v6, :cond_5b
 
-    move-result v11
+    iget-object v6, v5, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
 
-    if-nez v11, :cond_4f
+    invoke-virtual {v6}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
 
-    move-object/from16 v10, p0
+    move-result-object v6
 
-    goto/16 :goto_d4
+    check-cast v6, Ljava/lang/Integer;
 
-    :cond_4f
-    if-nez p8, :cond_59
+    invoke-virtual {v6}, Ljava/lang/Integer;->intValue()I
 
-    invoke-virtual/range {p5 .. p5}, Landroid/util/Size;->getWidth()I
+    move-result v6
 
-    move-result v11
+    if-ne v6, v2, :cond_5b
 
-    const/16 v12, 0x780
+    iget-object v5, v5, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
 
-    if-le v11, v12, :cond_69
+    invoke-virtual {v5}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+
+    move-result-object v5
+
+    check-cast v5, Ljava/lang/Integer;
+
+    invoke-virtual {v5}, Ljava/lang/Integer;->intValue()I
+
+    move-result v5
+
+    invoke-virtual/range {p7 .. p7}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+
+    move-result-object v6
+
+    check-cast v6, Ljava/lang/Integer;
+
+    invoke-virtual {v6}, Ljava/lang/Integer;->intValue()I
+
+    move-result v6
+
+    if-lt v5, v6, :cond_57
+
+    return-void
+
+    :cond_57
+    nop
+
+    goto :goto_63
 
     :cond_59
-    sget v11, Landroid/os/Build$VERSION;->SDK_INT:I
+    move-object/from16 v11, p5
 
-    const/16 v12, 0x1d
+    :cond_5b
+    add-int/lit8 v4, v4, 0x1
 
-    if-lt v11, v12, :cond_69
+    goto :goto_10
 
-    invoke-virtual {v10}, Landroid/media/MediaCodecInfo;->isHardwareAccelerated()Z
+    :cond_5e
+    move-object/from16 v8, p2
 
-    move-result v11
+    move-object/from16 v11, p5
 
-    if-nez v11, :cond_69
+    const/4 v4, -0x1
 
-    move-object/from16 v10, p0
+    :goto_63
+    const-string v5, "video/avc"
 
-    goto/16 :goto_d4
+    const-string v6, "video/hevc"
 
-    :cond_69
+    filled-new-array {v5, v6}, [Ljava/lang/String;
+
+    move-result-object v7
+
+    const/4 v9, 0x0
+
+    :goto_6c
+    const/4 v10, 0x2
+
+    if-ge v9, v10, :cond_174
+
+    aget-object v12, v7, v9
+
+    invoke-virtual {v12, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v13
+
+    if-eqz v13, :cond_82
+
+    sget v13, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v14, 0x18
+
+    if-ge v13, v14, :cond_82
+
+    move-object v15, v6
+
+    move-object/from16 v17, v7
+
+    goto/16 :goto_167
+
+    :cond_82
+    array-length v13, v1
+
+    const/4 v14, 0x0
+
+    :goto_84
+    if-ge v14, v13, :cond_164
+
+    aget-object v15, v1, v14
+
+    invoke-virtual {v15}, Landroid/media/MediaCodecInfo;->isEncoder()Z
+
+    move-result v16
+
+    if-eqz v16, :cond_153
+
+    invoke-virtual {v15}, Landroid/media/MediaCodecInfo;->getSupportedTypes()[Ljava/lang/String;
+
+    move-result-object v16
+
+    invoke-static/range {v16 .. v16}, Ljava/util/Arrays;->asList([Ljava/lang/Object;)Ljava/util/List;
+
+    move-result-object v3
+
+    invoke-interface {v3, v12}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
+
+    move-result v3
+
+    if-nez v3, :cond_a1
+
+    move-object v15, v6
+
+    move-object/from16 v17, v7
+
+    goto/16 :goto_156
+
+    :cond_a1
+    const/16 v3, 0x3c
+
+    if-gt v2, v3, :cond_ad
+
+    invoke-virtual {v11}, Landroid/util/Size;->getWidth()I
+
+    move-result v3
+
+    const/16 v10, 0x780
+
+    if-le v3, v10, :cond_be
+
+    :cond_ad
+    sget v3, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v10, 0x1d
+
+    if-lt v3, v10, :cond_be
+
+    invoke-virtual {v15}, Landroid/media/MediaCodecInfo;->isHardwareAccelerated()Z
+
+    move-result v3
+
+    if-nez v3, :cond_be
+
+    move-object v15, v6
+
+    move-object/from16 v17, v7
+
+    goto/16 :goto_156
+
+    :cond_be
+    invoke-virtual {v15, v12}, Landroid/media/MediaCodecInfo;->getCapabilitiesForType(Ljava/lang/String;)Landroid/media/MediaCodecInfo$CodecCapabilities;
+
+    move-result-object v3
+
     nop
 
-    invoke-virtual {v10, v7}, Landroid/media/MediaCodecInfo;->getCapabilitiesForType(Ljava/lang/String;)Landroid/media/MediaCodecInfo$CodecCapabilities;
+    iget-object v10, v3, Landroid/media/MediaCodecInfo$CodecCapabilities;->colorFormats:[I
 
-    move-result-object v10
+    array-length v15, v10
 
-    invoke-virtual {v10}, Landroid/media/MediaCodecInfo$CodecCapabilities;->getVideoCapabilities()Landroid/media/MediaCodecInfo$VideoCapabilities;
+    const/4 v1, 0x0
 
-    move-result-object v10
+    const/16 v17, 0x0
 
-    if-eqz v10, :cond_cf
+    :goto_c9
+    if-ge v1, v15, :cond_dd
 
-    invoke-virtual/range {p5 .. p5}, Landroid/util/Size;->getWidth()I
+    move/from16 v18, v1
 
-    move-result v11
+    aget v1, v10, v18
 
-    invoke-virtual/range {p5 .. p5}, Landroid/util/Size;->getHeight()I
+    move-object/from16 v19, v3
 
-    move-result v12
+    const v3, 0x7f000789
 
-    int-to-double v13, v1
+    if-ne v1, v3, :cond_d8
 
-    invoke-virtual {v10, v11, v12, v13, v14}, Landroid/media/MediaCodecInfo$VideoCapabilities;->areSizeAndRateSupported(IID)Z
+    const/16 v17, 0x1
 
-    move-result v11
+    :cond_d8
+    add-int/lit8 v1, v18, 0x1
 
-    if-nez v11, :cond_86
+    move-object/from16 v3, v19
 
-    move-object/from16 v10, p0
+    goto :goto_c9
 
-    goto :goto_d4
+    :cond_dd
+    move-object/from16 v19, v3
 
-    :cond_86
-    nop
+    if-nez v17, :cond_e6
 
-    invoke-virtual {v10}, Landroid/media/MediaCodecInfo$VideoCapabilities;->getBitrateRange()Landroid/util/Range;
+    move-object v15, v6
 
-    move-result-object v0
+    move-object/from16 v17, v7
 
-    invoke-virtual/range {p5 .. p5}, Landroid/util/Size;->getWidth()I
+    goto/16 :goto_156
 
-    move-result v2
-
-    int-to-long v4, v2
-
-    invoke-virtual/range {p5 .. p5}, Landroid/util/Size;->getHeight()I
-
-    move-result v2
-
-    int-to-long v8, v2
-
-    mul-long/2addr v4, v8
-
-    int-to-long v1, v1
-
-    mul-long/2addr v4, v1
-
-    const-wide/16 v1, 0x7
-
-    div-long/2addr v4, v1
-
-    long-to-int v1, v4
-
-    invoke-static {v1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    :cond_e6
+    invoke-virtual/range {v19 .. v19}, Landroid/media/MediaCodecInfo$CodecCapabilities;->getVideoCapabilities()Landroid/media/MediaCodecInfo$VideoCapabilities;
 
     move-result-object v1
 
-    invoke-virtual {v0, v1}, Landroid/util/Range;->clamp(Ljava/lang/Comparable;)Ljava/lang/Comparable;
+    if-eqz v1, :cond_14f
 
-    move-result-object v0
+    invoke-virtual {v11}, Landroid/util/Size;->getWidth()I
 
-    check-cast v0, Ljava/lang/Integer;
+    move-result v3
 
-    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
+    invoke-virtual {v11}, Landroid/util/Size;->getHeight()I
 
-    move-result v17
+    move-result v10
 
-    invoke-virtual {v7, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-object v15, v6
 
-    move-result v0
+    move-object/from16 v17, v7
 
-    if-eqz v0, :cond_b3
+    int-to-double v6, v2
 
-    move/from16 v16, v6
+    invoke-virtual {v1, v3, v10, v6, v7}, Landroid/media/MediaCodecInfo$VideoCapabilities;->areSizeAndRateSupported(IID)Z
 
-    goto :goto_b6
+    move-result v3
 
-    :cond_b3
-    const/4 v6, 0x5
+    if-nez v3, :cond_ff
 
-    move/from16 v16, v6
+    goto :goto_156
 
-    :goto_b6
-    new-instance v8, Ldev/fotok/bridge/FoTokCameraActivity$Mode;
+    :cond_ff
+    nop
 
-    move-object/from16 v9, p2
+    invoke-virtual {v1}, Landroid/media/MediaCodecInfo$VideoCapabilities;->getBitrateRange()Landroid/util/Range;
 
-    move/from16 v10, p3
+    move-result-object v1
 
-    move/from16 v11, p4
+    invoke-virtual {v11}, Landroid/util/Size;->getWidth()I
 
-    move-object/from16 v12, p5
+    move-result v3
 
-    move-object/from16 v13, p6
+    int-to-long v6, v3
 
-    move-object/from16 v14, p7
+    invoke-virtual {v11}, Landroid/util/Size;->getHeight()I
 
-    move/from16 v15, p8
+    move-result v3
 
-    invoke-direct/range {v8 .. v17}, Ldev/fotok/bridge/FoTokCameraActivity$Mode;-><init>(Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;ZII)V
+    int-to-long v9, v3
 
-    move-object/from16 v10, p0
+    mul-long/2addr v6, v9
 
-    invoke-interface {v10, v8}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+    int-to-long v2, v2
 
+    mul-long/2addr v6, v2
+
+    const-wide/16 v2, 0x7
+
+    div-long/2addr v6, v2
+
+    const-wide/32 v2, 0x7fffffff
+
+    invoke-static {v2, v3, v6, v7}, Ljava/lang/Math;->min(JJ)J
+
+    move-result-wide v2
+
+    long-to-int v2, v2
+
+    invoke-static {v2}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v2
+
+    invoke-virtual {v1, v2}, Landroid/util/Range;->clamp(Ljava/lang/Comparable;)Ljava/lang/Comparable;
+
+    move-result-object v1
+
+    check-cast v1, Ljava/lang/Integer;
+
+    invoke-virtual {v1}, Ljava/lang/Integer;->intValue()I
+
+    move-result v1
+
+    invoke-virtual {v12, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_132
+
+    const/4 v15, 0x2
+
+    goto :goto_134
+
+    :cond_132
+    const/4 v10, 0x5
+
+    move v15, v10
+
+    :goto_134
+    new-instance v7, Ldev/fotok/bridge/FoTokCameraActivity$Mode;
+
+    move/from16 v9, p3
+
+    move/from16 v10, p4
+
+    move-object/from16 v12, p6
+
+    move-object/from16 v13, p7
+
+    move/from16 v14, p8
+
+    move/from16 v16, v1
+
+    invoke-direct/range {v7 .. v16}, Ldev/fotok/bridge/FoTokCameraActivity$Mode;-><init>(Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;ZII)V
+
+    if-gez v4, :cond_14b
+
+    invoke-interface {v0, v7}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+
+    goto :goto_14e
+
+    :cond_14b
+    invoke-interface {v0, v4, v7}, Ljava/util/List;->set(ILjava/lang/Object;)Ljava/lang/Object;
+
+    :goto_14e
     return-void
 
-    :cond_cf
-    move-object/from16 v10, p0
+    :cond_14f
+    move-object v15, v6
 
-    goto :goto_d4
+    move-object/from16 v17, v7
 
-    :cond_d2
-    move-object/from16 v10, p0
+    goto :goto_156
 
-    :goto_d4
+    :cond_153
+    move-object v15, v6
+
+    move-object/from16 v17, v7
+
+    :goto_156
+    add-int/lit8 v14, v14, 0x1
+
+    move-object/from16 v1, p1
+
+    move-object/from16 v8, p2
+
+    move-object/from16 v11, p5
+
+    move-object v6, v15
+
+    move-object/from16 v7, v17
+
+    const/4 v10, 0x2
+
+    goto/16 :goto_84
+
+    :cond_164
+    move-object v15, v6
+
+    move-object/from16 v17, v7
+
+    :goto_167
     add-int/lit8 v9, v9, 0x1
 
-    goto/16 :goto_33
+    move-object/from16 v1, p1
 
-    :cond_d8
-    move-object/from16 v10, p0
+    move-object/from16 v8, p2
 
-    add-int/lit8 v5, v5, 0x1
+    move-object/from16 v11, p5
 
-    goto/16 :goto_2c
+    move-object v6, v15
 
-    :cond_de
-    return-void
+    move-object/from16 v7, v17
 
-    :cond_df
-    :goto_df
+    goto/16 :goto_6c
+
+    :cond_174
     return-void
 .end method
 
@@ -597,7 +819,7 @@
     :cond_7a
     iget-object v4, p0, Ldev/fotok/bridge/FoTokCameraActivity;->video:Landroid/net/Uri;
 
-    if-eqz v4, :cond_d4
+    if-eqz v4, :cond_f3
 
     if-nez v0, :cond_8a
 
@@ -610,14 +832,14 @@
 
     invoke-virtual {v0, v4, v2, v2}, Landroid/content/ContentResolver;->delete(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I
 
-    goto :goto_ae
+    goto :goto_cd
 
     :cond_8a
     sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
 
     const/16 v4, 0x1d
 
-    if-lt v0, v4, :cond_a7
+    if-lt v0, v4, :cond_b3
 
     new-instance v0, Landroid/content/ContentValues;
 
@@ -639,30 +861,62 @@
 
     invoke-virtual {v4, v5, v0, v2, v2}, Landroid/content/ContentResolver;->update(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I
 
-    :cond_a7
+    move-result v0
+
+    if-ne v0, v1, :cond_ab
+
+    goto :goto_b3
+
+    :cond_ab
+    new-instance v0, Ljava/lang/IllegalStateException;
+
+    const-string v4, "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043e\u043f\u0443\u0431\u043b\u0438\u043a\u043e\u0432\u0430\u0442\u044c \u0432\u0438\u0434\u0435\u043e \u0432 \u0433\u0430\u043b\u0435\u0440\u0435\u0435"
+
+    invoke-direct {v0, v4}, Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+
+    :cond_b3
+    :goto_b3
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
 
-    const-string v4, "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e \u0432 \u0433\u0430\u043b\u0435\u0440\u0435\u044e"
+    const-string v4, "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e \u00b7 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0432\u0438\u0434\u0435\u043e\u2026"
 
     invoke-virtual {v0, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-    :try_end_ae
-    .catch Ljava/lang/RuntimeException; {:try_start_80 .. :try_end_ae} :catch_b3
-    .catchall {:try_start_80 .. :try_end_ae} :catchall_b1
 
-    :goto_ae
+    new-instance v0, Ljava/lang/Thread;
+
+    new-instance v4, Ldev/fotok/bridge/FoTokCameraActivity$VideoReport;
+
+    iget-object v5, p0, Ldev/fotok/bridge/FoTokCameraActivity;->video:Landroid/net/Uri;
+
+    iget v6, p0, Ldev/fotok/bridge/FoTokCameraActivity;->resultGeneration:I
+
+    invoke-direct {v4, p0, v5, v6}, Ldev/fotok/bridge/FoTokCameraActivity$VideoReport;-><init>(Ldev/fotok/bridge/FoTokCameraActivity;Landroid/net/Uri;I)V
+
+    const-string v5, "FoTokVideoReport"
+
+    invoke-direct {v0, v4, v5}, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;Ljava/lang/String;)V
+
+    invoke-virtual {v0}, Ljava/lang/Thread;->start()V
+    :try_end_cd
+    .catch Ljava/lang/RuntimeException; {:try_start_80 .. :try_end_cd} :catch_d2
+    .catchall {:try_start_80 .. :try_end_cd} :catchall_d0
+
+    :goto_cd
     iput-object v2, p0, Ldev/fotok/bridge/FoTokCameraActivity;->video:Landroid/net/Uri;
 
-    goto :goto_d4
+    goto :goto_f3
 
-    :catchall_b1
+    :catchall_d0
     move-exception v0
 
-    goto :goto_d1
+    goto :goto_f0
 
-    :catch_b3
+    :catch_d2
     move-exception v0
 
-    :try_start_b4
+    :try_start_d3
     iget-object v4, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
 
     new-instance v5, Ljava/lang/StringBuilder;
@@ -688,22 +942,53 @@
     move-result-object v0
 
     invoke-virtual {v4, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-    :try_end_d0
-    .catchall {:try_start_b4 .. :try_end_d0} :catchall_b1
+    :try_end_ef
+    .catchall {:try_start_d3 .. :try_end_ef} :catchall_d0
 
-    goto :goto_ae
+    goto :goto_cd
 
-    :goto_d1
+    :goto_f0
     iput-object v2, p0, Ldev/fotok/bridge/FoTokCameraActivity;->video:Landroid/net/Uri;
 
     throw v0
 
-    :cond_d4
-    :goto_d4
+    :cond_f3
+    :goto_f3
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->selector:Landroid/widget/Spinner;
 
     invoke-virtual {v0, v1}, Landroid/widget/Spinner;->setEnabled(Z)V
 
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    const-string v2, "android.permission.RECORD_AUDIO"
+
+    invoke-virtual {p0, v2}, Ldev/fotok/bridge/FoTokCameraActivity;->checkSelfPermission(Ljava/lang/String;)I
+
+    move-result v2
+
+    if-nez v2, :cond_103
+
+    goto :goto_104
+
+    :cond_103
+    move v1, v3
+
+    :goto_104
+    invoke-virtual {v0, v1}, Landroid/widget/CheckBox;->setEnabled(Z)V
+
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    invoke-virtual {v0}, Landroid/widget/CheckBox;->isEnabled()Z
+
+    move-result v0
+
+    if-nez v0, :cond_114
+
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    invoke-virtual {v0, v3}, Landroid/widget/CheckBox;->setChecked(Z)V
+
+    :cond_114
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->record:Landroid/widget/Button;
 
     const-string v1, "\u0417\u0430\u043f\u0438\u0441\u044c"
@@ -730,44 +1015,26 @@
 
     :try_start_7
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->session:Landroid/hardware/camera2/CameraCaptureSession;
-    :try_end_9
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_7 .. :try_end_9} :catch_75
-    .catch Ljava/lang/RuntimeException; {:try_start_7 .. :try_end_9} :catch_73
 
     const/4 v8, 0x0
 
-    if-eqz v0, :cond_1a
+    if-eqz v0, :cond_13
 
-    :try_start_c
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->session:Landroid/hardware/camera2/CameraCaptureSession;
 
     invoke-virtual {v0}, Landroid/hardware/camera2/CameraCaptureSession;->close()V
 
     iput-object v8, p0, Ldev/fotok/bridge/FoTokCameraActivity;->session:Landroid/hardware/camera2/CameraCaptureSession;
-    :try_end_13
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_c .. :try_end_13} :catch_16
-    .catch Ljava/lang/RuntimeException; {:try_start_c .. :try_end_13} :catch_14
 
-    goto :goto_1a
+    :cond_13
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->preview:Landroid/view/TextureView;
 
-    :catch_14
-    move-exception v0
+    invoke-virtual {v0}, Landroid/view/TextureView;->getSurfaceTexture()Landroid/graphics/SurfaceTexture;
 
-    goto :goto_17
+    move-result-object v0
 
-    :catch_16
-    move-exception v0
+    invoke-static {v0, p1}, Ldev/fotok/bridge/FoTokCameraActivity;->setPreviewBuffer(Landroid/graphics/SurfaceTexture;Ldev/fotok/bridge/FoTokCameraActivity$Mode;)V
 
-    :goto_17
-    move-object p1, v0
-
-    move-object v3, p0
-
-    goto :goto_78
-
-    :cond_1a
-    :goto_1a
-    :try_start_1a
     new-instance v0, Ljava/util/ArrayList;
 
     invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
@@ -775,13 +1042,9 @@
     iget-object v2, p0, Ldev/fotok/bridge/FoTokCameraActivity;->surface:Landroid/view/Surface;
 
     invoke-interface {v0, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-    :try_end_24
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_1a .. :try_end_24} :catch_75
-    .catch Ljava/lang/RuntimeException; {:try_start_1a .. :try_end_24} :catch_73
 
-    if-eqz p2, :cond_2f
+    if-eqz p2, :cond_31
 
-    :try_start_26
     iget-object v2, p0, Ldev/fotok/bridge/FoTokCameraActivity;->recorder:Landroid/media/MediaRecorder;
 
     invoke-virtual {v2}, Landroid/media/MediaRecorder;->getSurface()Landroid/view/Surface;
@@ -789,138 +1052,143 @@
     move-result-object v2
 
     invoke-interface {v0, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-    :try_end_2f
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_26 .. :try_end_2f} :catch_16
-    .catch Ljava/lang/RuntimeException; {:try_start_26 .. :try_end_2f} :catch_14
 
-    :cond_2f
-    :try_start_2f
+    :cond_31
     iget-object v2, p0, Ldev/fotok/bridge/FoTokCameraActivity;->device:Landroid/hardware/camera2/CameraDevice;
 
-    if-eqz p2, :cond_34
+    if-eqz p2, :cond_37
 
-    const/4 v1, 0x3
+    const/4 v3, 0x3
 
-    :cond_34
-    invoke-virtual {v2, v1}, Landroid/hardware/camera2/CameraDevice;->createCaptureRequest(I)Landroid/hardware/camera2/CaptureRequest$Builder;
+    goto :goto_38
 
-    move-result-object v7
+    :cond_37
+    move v3, v1
+
+    :goto_38
+    invoke-virtual {v2, v3}, Landroid/hardware/camera2/CameraDevice;->createCaptureRequest(I)Landroid/hardware/camera2/CaptureRequest$Builder;
+
+    move-result-object v6
 
     invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
 
-    move-result-object v1
-
-    :goto_3c
-    invoke-interface {v1}, Ljava/util/Iterator;->hasNext()Z
-
-    move-result v2
-    :try_end_40
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_2f .. :try_end_40} :catch_75
-    .catch Ljava/lang/RuntimeException; {:try_start_2f .. :try_end_40} :catch_73
-
-    if-eqz v2, :cond_4c
-
-    :try_start_42
-    invoke-interface {v1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
-
     move-result-object v2
 
-    check-cast v2, Landroid/view/Surface;
+    :goto_40
+    invoke-interface {v2}, Ljava/util/Iterator;->hasNext()Z
 
-    invoke-virtual {v7, v2}, Landroid/hardware/camera2/CaptureRequest$Builder;->addTarget(Landroid/view/Surface;)V
+    move-result v3
 
-    goto :goto_3c
+    if-eqz v3, :cond_50
 
-    :cond_4c
+    invoke-interface {v2}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+
+    move-result-object v3
+
+    check-cast v3, Landroid/view/Surface;
+
+    invoke-virtual {v6, v3}, Landroid/hardware/camera2/CaptureRequest$Builder;->addTarget(Landroid/view/Surface;)V
+
+    goto :goto_40
+
+    :cond_50
     if-eqz p2, :cond_55
-
-    sget-object v1, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_TARGET_FPS_RANGE:Landroid/hardware/camera2/CaptureRequest$Key;
 
     iget-object v2, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
 
-    invoke-virtual {v7, v1, v2}, Landroid/hardware/camera2/CaptureRequest$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V
-    :try_end_55
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_42 .. :try_end_55} :catch_16
-    .catch Ljava/lang/RuntimeException; {:try_start_42 .. :try_end_55} :catch_14
+    goto :goto_59
 
     :cond_55
-    :try_start_55
-    new-instance v2, Ldev/fotok/bridge/FoTokCameraActivity$2;
-    :try_end_57
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_55 .. :try_end_57} :catch_75
-    .catch Ljava/lang/RuntimeException; {:try_start_55 .. :try_end_57} :catch_73
+    invoke-direct {p0, p1}, Ldev/fotok/bridge/FoTokCameraActivity;->previewRate(Ldev/fotok/bridge/FoTokCameraActivity$Mode;)Landroid/util/Range;
 
-    move-object v3, p0
+    move-result-object v2
 
-    move-object v6, p1
+    :goto_59
+    iget-boolean p1, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->highSpeed:Z
 
-    move v5, p2
+    if-eqz p1, :cond_60
 
-    :try_start_5a
-    invoke-direct/range {v2 .. v7}, Ldev/fotok/bridge/FoTokCameraActivity$2;-><init>(Ldev/fotok/bridge/FoTokCameraActivity;IZLdev/fotok/bridge/FoTokCameraActivity$Mode;Landroid/hardware/camera2/CaptureRequest$Builder;)V
+    if-eqz v2, :cond_60
 
-    if-eqz v5, :cond_69
+    goto :goto_61
 
-    iget-boolean p1, v6, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->highSpeed:Z
+    :cond_60
+    const/4 v1, 0x0
 
-    if-eqz p1, :cond_69
+    :goto_61
+    move v5, v1
 
-    iget-object p1, v3, Ldev/fotok/bridge/FoTokCameraActivity;->device:Landroid/hardware/camera2/CameraDevice;
+    if-eqz v2, :cond_69
 
-    invoke-virtual {p1, v0, v2, v8}, Landroid/hardware/camera2/CameraDevice;->createConstrainedHighSpeedCaptureSession(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V
+    sget-object p1, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_TARGET_FPS_RANGE:Landroid/hardware/camera2/CaptureRequest$Key;
 
-    goto :goto_6e
+    invoke-virtual {v6, p1, v2}, Landroid/hardware/camera2/CaptureRequest$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V
 
     :cond_69
-    iget-object p1, v3, Ldev/fotok/bridge/FoTokCameraActivity;->device:Landroid/hardware/camera2/CameraDevice;
+    new-instance v2, Ldev/fotok/bridge/FoTokCameraActivity$2;
 
-    invoke-virtual {p1, v0, v2, v8}, Landroid/hardware/camera2/CameraDevice;->createCaptureSession(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V
-    :try_end_6e
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_5a .. :try_end_6e} :catch_71
-    .catch Ljava/lang/RuntimeException; {:try_start_5a .. :try_end_6e} :catch_6f
-
-    :goto_6e
-    goto :goto_7f
-
-    :catch_6f
-    move-exception v0
-
-    goto :goto_77
-
-    :catch_71
-    move-exception v0
-
-    goto :goto_77
-
-    :catch_73
-    move-exception v0
-
-    goto :goto_76
-
-    :catch_75
-    move-exception v0
-
-    :goto_76
     move-object v3, p0
 
-    :goto_77
+    move v7, p2
+
+    invoke-direct/range {v2 .. v7}, Ldev/fotok/bridge/FoTokCameraActivity$2;-><init>(Ldev/fotok/bridge/FoTokCameraActivity;IZLandroid/hardware/camera2/CaptureRequest$Builder;Z)V
+    :try_end_70
+    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_7 .. :try_end_70} :catch_7f
+    .catch Ljava/lang/RuntimeException; {:try_start_7 .. :try_end_70} :catch_7d
+
+    nop
+
+    iget-object p1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->device:Landroid/hardware/camera2/CameraDevice;
+
+    if-eqz v5, :cond_79
+
+    :try_start_75
+    invoke-virtual {p1, v0, v2, v8}, Landroid/hardware/camera2/CameraDevice;->createConstrainedHighSpeedCaptureSession(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V
+
+    goto :goto_7c
+
+    :cond_79
+    invoke-virtual {p1, v0, v2, v8}, Landroid/hardware/camera2/CameraDevice;->createCaptureSession(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V
+    :try_end_7c
+    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_75 .. :try_end_7c} :catch_7f
+    .catch Ljava/lang/RuntimeException; {:try_start_75 .. :try_end_7c} :catch_7d
+
+    :goto_7c
+    goto :goto_88
+
+    :catch_7d
+    move-exception v0
+
+    goto :goto_80
+
+    :catch_7f
+    move-exception v0
+
+    :goto_80
     move-object p1, v0
 
-    :goto_78
     invoke-virtual {p1}, Ljava/lang/Exception;->toString()Ljava/lang/String;
 
     move-result-object p1
 
     invoke-direct {p0, p1}, Ldev/fotok/bridge/FoTokCameraActivity;->fail(Ljava/lang/String;)V
 
-    :goto_7f
+    :goto_88
     return-void
 .end method
 
 .method private fail(Ljava/lang/String;)V
-    .registers 3
+    .registers 4
 
     invoke-direct {p0}, Ldev/fotok/bridge/FoTokCameraActivity;->closeCamera()V
+
+    iget v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->resultGeneration:I
+
+    const/4 v1, 0x1
+
+    add-int/2addr v0, v1
+
+    iput v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->resultGeneration:I
 
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
 
@@ -928,9 +1196,7 @@
 
     iget-object p1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->record:Landroid/widget/Button;
 
-    const/4 v0, 0x1
-
-    invoke-virtual {p1, v0}, Landroid/widget/Button;->setEnabled(Z)V
+    invoke-virtual {p1, v1}, Landroid/widget/Button;->setEnabled(Z)V
 
     iget-object p1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->record:Landroid/widget/Button;
 
@@ -941,6 +1207,194 @@
     return-void
 .end method
 
+.method private measureVideo(Landroid/net/Uri;)Ljava/lang/String;
+    .registers 16
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/io/IOException;
+        }
+    .end annotation
+
+    new-instance v0, Landroid/media/MediaExtractor;
+
+    invoke-direct {v0}, Landroid/media/MediaExtractor;-><init>()V
+
+    const/4 v1, 0x0
+
+    :try_start_6
+    invoke-virtual {v0, p0, p1, v1}, Landroid/media/MediaExtractor;->setDataSource(Landroid/content/Context;Landroid/net/Uri;Ljava/util/Map;)V
+
+    const/4 p1, 0x0
+
+    move v1, p1
+
+    :goto_b
+    invoke-virtual {v0}, Landroid/media/MediaExtractor;->getTrackCount()I
+
+    move-result v2
+
+    if-ge v1, v2, :cond_90
+
+    invoke-virtual {v0, v1}, Landroid/media/MediaExtractor;->getTrackFormat(I)Landroid/media/MediaFormat;
+
+    move-result-object v2
+
+    const-string v3, "mime"
+
+    invoke-virtual {v2, v3}, Landroid/media/MediaFormat;->getString(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v3
+
+    const-string v4, "video/"
+
+    invoke-virtual {v3, v4}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v3
+
+    if-nez v3, :cond_26
+
+    add-int/lit8 v1, v1, 0x1
+
+    goto :goto_b
+
+    :cond_26
+    invoke-virtual {v0, v1}, Landroid/media/MediaExtractor;->selectTrack(I)V
+
+    nop
+
+    nop
+
+    const-wide v3, 0x7fffffffffffffffL
+
+    const-wide/high16 v5, -0x8000000000000000L
+
+    const-wide/16 v7, 0x0
+
+    :cond_34
+    invoke-virtual {v0}, Landroid/media/MediaExtractor;->getSampleTime()J
+
+    move-result-wide v9
+
+    const-wide/16 v11, -0x1
+
+    cmp-long v1, v9, v11
+
+    const-wide/16 v11, 0x1
+
+    if-nez v1, :cond_41
+
+    goto :goto_50
+
+    :cond_41
+    invoke-static {v3, v4, v9, v10}, Ljava/lang/Math;->min(JJ)J
+
+    move-result-wide v3
+
+    invoke-static {v5, v6, v9, v10}, Ljava/lang/Math;->max(JJ)J
+
+    move-result-wide v5
+
+    add-long/2addr v7, v11
+
+    invoke-virtual {v0}, Landroid/media/MediaExtractor;->advance()Z
+
+    move-result v1
+
+    if-nez v1, :cond_34
+
+    :goto_50
+    cmp-long v1, v5, v3
+
+    if-lez v1, :cond_90
+
+    invoke-static {}, Ljava/util/Locale;->getDefault()Ljava/util/Locale;
+
+    move-result-object v1
+
+    const-string v9, "%d\u00d7%d \u00b7 %.1f FPS"
+
+    const-string v10, "width"
+
+    invoke-virtual {v2, v10}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+
+    move-result v10
+
+    invoke-static {v10}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v10
+
+    const-string v13, "height"
+
+    invoke-virtual {v2, v13}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+
+    move-result v2
+
+    invoke-static {v2}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v2
+
+    sub-long/2addr v7, v11
+
+    long-to-double v7, v7
+
+    const-wide v11, 0x412e848000000000L    # 1000000.0
+
+    mul-double/2addr v7, v11
+
+    sub-long/2addr v5, v3
+
+    long-to-double v3, v5
+
+    div-double/2addr v7, v3
+
+    invoke-static {v7, v8}, Ljava/lang/Double;->valueOf(D)Ljava/lang/Double;
+
+    move-result-object v3
+
+    const/4 v4, 0x3
+
+    new-array v4, v4, [Ljava/lang/Object;
+
+    aput-object v10, v4, p1
+
+    const/4 p1, 0x1
+
+    aput-object v2, v4, p1
+
+    const/4 p1, 0x2
+
+    aput-object v3, v4, p1
+
+    invoke-static {v1, v9, v4}, Ljava/lang/String;->format(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+
+    move-result-object p1
+    :try_end_8c
+    .catchall {:try_start_6 .. :try_end_8c} :catchall_98
+
+    invoke-virtual {v0}, Landroid/media/MediaExtractor;->release()V
+
+    return-object p1
+
+    :cond_90
+    :try_start_90
+    new-instance p1, Ljava/io/IOException;
+
+    const-string v1, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u043a\u0430\u0434\u0440\u043e\u0432 \u0434\u043b\u044f \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438"
+
+    invoke-direct {p1, v1}, Ljava/io/IOException;-><init>(Ljava/lang/String;)V
+
+    throw p1
+    :try_end_98
+    .catchall {:try_start_90 .. :try_end_98} :catchall_98
+
+    :catchall_98
+    move-exception p1
+
+    invoke-virtual {v0}, Landroid/media/MediaExtractor;->release()V
+
+    throw p1
+.end method
+
 .method private openPreview()V
     .registers 6
 
@@ -948,7 +1402,7 @@
 
     iget-boolean v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->active:Z
 
-    if-eqz v0, :cond_9f
+    if-eqz v0, :cond_8a
 
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->preview:Landroid/view/TextureView;
 
@@ -958,7 +1412,7 @@
 
     if-nez v0, :cond_11
 
-    goto/16 :goto_9f
+    goto/16 :goto_8a
 
     :cond_11
     const-string v0, "android.permission.CAMERA"
@@ -1044,26 +1498,6 @@
     :cond_5f
     iget v1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->generation:I
 
-    iget-object v2, p0, Ldev/fotok/bridge/FoTokCameraActivity;->preview:Landroid/view/TextureView;
-
-    invoke-virtual {v2}, Landroid/view/TextureView;->getSurfaceTexture()Landroid/graphics/SurfaceTexture;
-
-    move-result-object v2
-
-    iget-object v3, v0, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->previewSize:Landroid/util/Size;
-
-    invoke-virtual {v3}, Landroid/util/Size;->getWidth()I
-
-    move-result v3
-
-    iget-object v4, v0, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->previewSize:Landroid/util/Size;
-
-    invoke-virtual {v4}, Landroid/util/Size;->getHeight()I
-
-    move-result v4
-
-    invoke-virtual {v2, v3, v4}, Landroid/graphics/SurfaceTexture;->setDefaultBufferSize(II)V
-
     new-instance v2, Landroid/view/Surface;
 
     iget-object v3, p0, Ldev/fotok/bridge/FoTokCameraActivity;->preview:Landroid/view/TextureView;
@@ -1089,32 +1523,32 @@
     const/4 v0, 0x0
 
     invoke-virtual {v2, v3, v4, v0}, Landroid/hardware/camera2/CameraManager;->openCamera(Ljava/lang/String;Landroid/hardware/camera2/CameraDevice$StateCallback;Landroid/os/Handler;)V
-    :try_end_93
-    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_21 .. :try_end_93} :catch_96
-    .catch Ljava/lang/RuntimeException; {:try_start_21 .. :try_end_93} :catch_94
+    :try_end_7e
+    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_21 .. :try_end_7e} :catch_81
+    .catch Ljava/lang/RuntimeException; {:try_start_21 .. :try_end_7e} :catch_7f
 
-    goto :goto_9e
+    goto :goto_89
 
-    :catch_94
+    :catch_7f
     move-exception v0
 
-    goto :goto_97
+    goto :goto_82
 
-    :catch_96
+    :catch_81
     move-exception v0
 
-    :goto_97
+    :goto_82
     invoke-virtual {v0}, Ljava/lang/Exception;->toString()Ljava/lang/String;
 
     move-result-object v0
 
     invoke-direct {p0, v0}, Ldev/fotok/bridge/FoTokCameraActivity;->fail(Ljava/lang/String;)V
 
-    :goto_9e
+    :goto_89
     return-void
 
-    :cond_9f
-    :goto_9f
+    :cond_8a
+    :goto_8a
     return-void
 .end method
 
@@ -1223,7 +1657,7 @@
 
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->video:Landroid/net/Uri;
 
-    if-eqz v0, :cond_125
+    if-eqz v0, :cond_12c
 
     invoke-virtual {p0}, Ldev/fotok/bridge/FoTokCameraActivity;->getContentResolver()Landroid/content/ContentResolver;
 
@@ -1241,7 +1675,7 @@
 
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->output:Landroid/os/ParcelFileDescriptor;
 
-    if-eqz v0, :cond_11d
+    if-eqz v0, :cond_124
 
     new-instance v0, Landroid/media/MediaRecorder;
 
@@ -1249,7 +1683,13 @@
 
     iput-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->recorder:Landroid/media/MediaRecorder;
 
-    nop
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    invoke-virtual {v0}, Landroid/widget/CheckBox;->isChecked()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_92
 
     const-string v0, "android.permission.RECORD_AUDIO"
 
@@ -1257,15 +1697,15 @@
 
     move-result v0
 
-    if-nez v0, :cond_8b
+    if-nez v0, :cond_92
 
-    goto :goto_8c
+    goto :goto_93
 
-    :cond_8b
+    :cond_92
     const/4 v3, 0x0
 
-    :goto_8c
-    if-eqz v3, :cond_94
+    :goto_93
+    if-eqz v3, :cond_9b
 
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->recorder:Landroid/media/MediaRecorder;
 
@@ -1273,7 +1713,7 @@
 
     invoke-virtual {v0, v1}, Landroid/media/MediaRecorder;->setAudioSource(I)V
 
-    :cond_94
+    :cond_9b
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->recorder:Landroid/media/MediaRecorder;
 
     const/4 v1, 0x2
@@ -1328,7 +1768,7 @@
 
     invoke-virtual {v0, v1}, Landroid/media/MediaRecorder;->setVideoEncodingBitRate(I)V
 
-    if-eqz v3, :cond_e7
+    if-eqz v3, :cond_ee
 
     iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->recorder:Landroid/media/MediaRecorder;
 
@@ -1348,7 +1788,7 @@
 
     invoke-virtual {v0, v1}, Landroid/media/MediaRecorder;->setAudioEncodingBitRate(I)V
 
-    :cond_e7
+    :cond_ee
     invoke-virtual {p0}, Ldev/fotok/bridge/FoTokCameraActivity;->getWindowManager()Landroid/view/WindowManager;
 
     move-result-object v0
@@ -1369,14 +1809,14 @@
 
     iget-boolean p1, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->front:Z
 
-    if-eqz p1, :cond_fe
+    if-eqz p1, :cond_105
 
-    goto :goto_ff
+    goto :goto_106
 
-    :cond_fe
+    :cond_105
     neg-int v0, v0
 
-    :goto_ff
+    :goto_106
     add-int/2addr v2, v0
 
     add-int/lit16 v2, v2, 0x168
@@ -1405,7 +1845,7 @@
 
     return-void
 
-    :cond_11d
+    :cond_124
     new-instance p1, Ljava/io/IOException;
 
     const-string v0, "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043e\u0442\u043a\u0440\u044b\u0442\u044c \u0444\u0430\u0439\u043b \u0432\u0438\u0434\u0435\u043e"
@@ -1414,7 +1854,7 @@
 
     throw p1
 
-    :cond_125
+    :cond_12c
     new-instance p1, Ljava/io/IOException;
 
     const-string v0, "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u043e\u0437\u0434\u0430\u0442\u044c \u0432\u0438\u0434\u0435\u043e"
@@ -1422,6 +1862,274 @@
     invoke-direct {p1, v0}, Ljava/io/IOException;-><init>(Ljava/lang/String;)V
 
     throw p1
+.end method
+
+.method private previewRate(Ldev/fotok/bridge/FoTokCameraActivity$Mode;)Landroid/util/Range;
+    .registers 8
+    .annotation system Ldalvik/annotation/Signature;
+        value = {
+            "(",
+            "Ldev/fotok/bridge/FoTokCameraActivity$Mode;",
+            ")",
+            "Landroid/util/Range<",
+            "Ljava/lang/Integer;",
+            ">;"
+        }
+    .end annotation
+
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Landroid/hardware/camera2/CameraAccessException;
+        }
+    .end annotation
+
+    iget-boolean v0, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->highSpeed:Z
+
+    const/4 v1, 0x0
+
+    if-nez v0, :cond_6
+
+    return-object v1
+
+    :cond_6
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->manager:Landroid/hardware/camera2/CameraManager;
+
+    iget-object v2, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->id:Ljava/lang/String;
+
+    invoke-virtual {v0, v2}, Landroid/hardware/camera2/CameraManager;->getCameraCharacteristics(Ljava/lang/String;)Landroid/hardware/camera2/CameraCharacteristics;
+
+    move-result-object v0
+
+    sget-object v2, Landroid/hardware/camera2/CameraCharacteristics;->SCALER_STREAM_CONFIGURATION_MAP:Landroid/hardware/camera2/CameraCharacteristics$Key;
+
+    invoke-virtual {v0, v2}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/hardware/camera2/params/StreamConfigurationMap;
+
+    const-class v2, Landroid/graphics/SurfaceTexture;
+
+    invoke-virtual {v0, v2}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputSizes(Ljava/lang/Class;)[Landroid/util/Size;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_2b
+
+    invoke-static {v2}, Ljava/util/Arrays;->asList([Ljava/lang/Object;)Ljava/util/List;
+
+    move-result-object v2
+
+    iget-object v3, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->size:Landroid/util/Size;
+
+    invoke-interface {v2, v3}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_2b
+
+    return-object v1
+
+    :cond_2b
+    iget-object v1, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->size:Landroid/util/Size;
+
+    invoke-virtual {v0, v1}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getHighSpeedVideoFpsRangesFor(Landroid/util/Size;)[Landroid/util/Range;
+
+    move-result-object v0
+
+    array-length v1, v0
+
+    const/4 v2, 0x0
+
+    :goto_33
+    if-ge v2, v1, :cond_63
+
+    aget-object v3, v0, v2
+
+    invoke-virtual {v3}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v4
+
+    check-cast v4, Ljava/lang/Integer;
+
+    iget-object v5, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
+
+    invoke-virtual {v5}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v5
+
+    invoke-virtual {v4, v5}, Ljava/lang/Integer;->equals(Ljava/lang/Object;)Z
+
+    move-result v4
+
+    if-eqz v4, :cond_60
+
+    invoke-virtual {v3}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+
+    move-result-object v4
+
+    check-cast v4, Ljava/lang/Integer;
+
+    invoke-virtual {v4}, Ljava/lang/Integer;->intValue()I
+
+    move-result v4
+
+    invoke-virtual {v3}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v5
+
+    check-cast v5, Ljava/lang/Integer;
+
+    invoke-virtual {v5}, Ljava/lang/Integer;->intValue()I
+
+    move-result v5
+
+    if-ge v4, v5, :cond_60
+
+    return-object v3
+
+    :cond_60
+    add-int/lit8 v2, v2, 0x1
+
+    goto :goto_33
+
+    :cond_63
+    iget-object p1, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->range:Landroid/util/Range;
+
+    return-object p1
+.end method
+
+.method private static selectPreview(Landroid/hardware/camera2/params/StreamConfigurationMap;[Landroid/util/Size;Landroid/util/Size;I)Landroid/util/Size;
+    .registers 11
+
+    nop
+
+    array-length v0, p1
+
+    const/4 v1, 0x0
+
+    const/4 v2, 0x0
+
+    :goto_4
+    if-ge v2, v0, :cond_5b
+
+    aget-object v3, p1, v2
+
+    invoke-virtual {v3}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    invoke-virtual {p2}, Landroid/util/Size;->getWidth()I
+
+    move-result v5
+
+    if-gt v4, v5, :cond_58
+
+    invoke-virtual {v3}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    invoke-virtual {p2}, Landroid/util/Size;->getHeight()I
+
+    move-result v5
+
+    mul-int/2addr v4, v5
+
+    invoke-virtual {p2}, Landroid/util/Size;->getWidth()I
+
+    move-result v5
+
+    invoke-virtual {v3}, Landroid/util/Size;->getHeight()I
+
+    move-result v6
+
+    mul-int/2addr v5, v6
+
+    if-ne v4, v5, :cond_58
+
+    const-class v4, Landroid/graphics/SurfaceTexture;
+
+    invoke-virtual {p0, v4, v3}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputMinFrameDuration(Ljava/lang/Class;Landroid/util/Size;)J
+
+    move-result-wide v4
+
+    invoke-static {v4, v5, p3}, Ldev/fotok/bridge/FoTokCameraActivity;->supportsRate(JI)Z
+
+    move-result v4
+
+    if-nez v4, :cond_33
+
+    goto :goto_58
+
+    :cond_33
+    if-eqz v1, :cond_57
+
+    invoke-virtual {v1}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    const/16 v5, 0x780
+
+    if-le v4, v5, :cond_47
+
+    invoke-virtual {v3}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    invoke-virtual {v1}, Landroid/util/Size;->getWidth()I
+
+    move-result v6
+
+    if-lt v4, v6, :cond_57
+
+    :cond_47
+    invoke-virtual {v3}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    if-gt v4, v5, :cond_58
+
+    invoke-virtual {v3}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    invoke-virtual {v1}, Landroid/util/Size;->getWidth()I
+
+    move-result v5
+
+    if-le v4, v5, :cond_58
+
+    :cond_57
+    move-object v1, v3
+
+    :cond_58
+    :goto_58
+    add-int/lit8 v2, v2, 0x1
+
+    goto :goto_4
+
+    :cond_5b
+    return-object v1
+.end method
+
+.method private static setPreviewBuffer(Landroid/graphics/SurfaceTexture;Ldev/fotok/bridge/FoTokCameraActivity$Mode;)V
+    .registers 3
+
+    iget-object v0, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->previewSize:Landroid/util/Size;
+
+    invoke-virtual {v0}, Landroid/util/Size;->getWidth()I
+
+    move-result v0
+
+    iget-object p1, p1, Ldev/fotok/bridge/FoTokCameraActivity$Mode;->previewSize:Landroid/util/Size;
+
+    invoke-virtual {p1}, Landroid/util/Size;->getHeight()I
+
+    move-result p1
+
+    invoke-virtual {p0, v0, p1}, Landroid/graphics/SurfaceTexture;->setDefaultBufferSize(II)V
+
+    return-void
 .end method
 
 .method private sizePreview(Ldev/fotok/bridge/FoTokCameraActivity$Mode;)V
@@ -1485,7 +2193,7 @@
 
     if-eqz v1, :cond_35
 
-    const-wide/high16 v4, 0x3ff0000000000000L
+    const-wide/high16 v4, 0x3ff0000000000000L    # 1.0
 
     div-double v2, v4, v2
 
@@ -1535,7 +2243,7 @@
 .end method
 
 .method static supportedModes(Landroid/hardware/camera2/CameraManager;)Ljava/util/List;
-    .registers 31
+    .registers 27
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "(",
@@ -1546,58 +2254,65 @@
             ">;"
         }
     .end annotation
+
     .annotation system Ldalvik/annotation/Throws;
         value = {
             Landroid/hardware/camera2/CameraAccessException;
         }
     .end annotation
 
-    new-instance v0, Ljava/util/ArrayList;
+    new-instance v1, Ljava/util/ArrayList;
 
-    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
+    invoke-direct {v1}, Ljava/util/ArrayList;-><init>()V
 
-    new-instance v1, Landroid/media/MediaCodecList;
+    new-instance v0, Landroid/media/MediaCodecList;
 
-    const/4 v9, 0x0
+    const/4 v10, 0x0
 
-    invoke-direct {v1, v9}, Landroid/media/MediaCodecList;-><init>(I)V
+    invoke-direct {v0, v10}, Landroid/media/MediaCodecList;-><init>(I)V
 
-    invoke-virtual {v1}, Landroid/media/MediaCodecList;->getCodecInfos()[Landroid/media/MediaCodecInfo;
+    invoke-virtual {v0}, Landroid/media/MediaCodecList;->getCodecInfos()[Landroid/media/MediaCodecInfo;
 
-    move-result-object v1
+    move-result-object v2
 
     invoke-virtual/range {p0 .. p0}, Landroid/hardware/camera2/CameraManager;->getCameraIdList()[Ljava/lang/String;
 
-    move-result-object v10
+    move-result-object v11
 
-    array-length v11, v10
+    array-length v12, v11
 
-    move v12, v9
+    move v13, v10
 
     :goto_15
-    if-ge v12, v11, :cond_28b
+    if-ge v13, v12, :cond_1a0
 
-    aget-object v2, v10, v12
+    aget-object v3, v11, v13
 
-    move-object/from16 v13, p0
+    move-object/from16 v14, p0
 
-    invoke-virtual {v13, v2}, Landroid/hardware/camera2/CameraManager;->getCameraCharacteristics(Ljava/lang/String;)Landroid/hardware/camera2/CameraCharacteristics;
+    :try_start_1b
+    invoke-virtual {v14, v3}, Landroid/hardware/camera2/CameraManager;->getCameraCharacteristics(Ljava/lang/String;)Landroid/hardware/camera2/CameraCharacteristics;
 
-    move-result-object v3
+    move-result-object v0
+    :try_end_1f
+    .catch Landroid/hardware/camera2/CameraAccessException; {:try_start_1b .. :try_end_1f} :catch_179
+    .catch Ljava/lang/IllegalArgumentException; {:try_start_1b .. :try_end_1f} :catch_177
+
+    nop
 
     sget-object v4, Landroid/hardware/camera2/CameraCharacteristics;->SCALER_STREAM_CONFIGURATION_MAP:Landroid/hardware/camera2/CameraCharacteristics$Key;
 
-    invoke-virtual {v3, v4}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
+    invoke-virtual {v0, v4}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
 
     move-result-object v4
 
-    move-object v14, v4
+    move-object v15, v4
 
-    check-cast v14, Landroid/hardware/camera2/params/StreamConfigurationMap;
+    check-cast v15, Landroid/hardware/camera2/params/StreamConfigurationMap;
 
     sget-object v4, Landroid/hardware/camera2/CameraCharacteristics;->LENS_FACING:Landroid/hardware/camera2/CameraCharacteristics$Key;
 
-    invoke-virtual {v3, v4}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
+    invoke-virtual {v0, v4}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
 
     move-result-object v4
 
@@ -1605,703 +2320,493 @@
 
     sget-object v5, Landroid/hardware/camera2/CameraCharacteristics;->SENSOR_ORIENTATION:Landroid/hardware/camera2/CameraCharacteristics$Key;
 
-    invoke-virtual {v3, v5}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
+    invoke-virtual {v0, v5}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
 
     move-result-object v5
 
-    move-object v15, v5
+    move-object/from16 v16, v5
 
-    check-cast v15, Ljava/lang/Integer;
+    check-cast v16, Ljava/lang/Integer;
 
-    if-eqz v14, :cond_282
+    if-eqz v15, :cond_172
 
-    if-eqz v4, :cond_282
+    if-eqz v4, :cond_172
 
-    if-nez v15, :cond_43
+    if-nez v16, :cond_47
 
-    move-object/from16 v23, v10
+    move-object/from16 v18, v11
 
-    goto/16 :goto_284
+    move/from16 v19, v12
 
-    :cond_43
+    goto/16 :goto_197
+
+    :cond_47
     const-class v5, Landroid/media/MediaRecorder;
 
-    invoke-virtual {v14, v5}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputSizes(Ljava/lang/Class;)[Landroid/util/Size;
+    invoke-virtual {v15, v5}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputSizes(Ljava/lang/Class;)[Landroid/util/Size;
 
     move-result-object v5
 
     const-class v6, Landroid/graphics/SurfaceTexture;
 
-    invoke-virtual {v14, v6}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputSizes(Ljava/lang/Class;)[Landroid/util/Size;
+    invoke-virtual {v15, v6}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputSizes(Ljava/lang/Class;)[Landroid/util/Size;
 
     move-result-object v6
 
-    if-eqz v5, :cond_27f
-
-    if-nez v6, :cond_57
-
-    move-object/from16 v23, v10
-
-    goto/16 :goto_284
-
-    :cond_57
     invoke-virtual {v4}, Ljava/lang/Integer;->intValue()I
 
     move-result v4
 
-    if-nez v4, :cond_5f
+    if-nez v4, :cond_5b
 
     const/4 v4, 0x1
 
-    goto :goto_60
+    goto :goto_5c
 
-    :cond_5f
-    move v4, v9
+    :cond_5b
+    move v4, v10
 
-    :goto_60
+    :goto_5c
     sget-object v7, Landroid/hardware/camera2/CameraCharacteristics;->CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES:Landroid/hardware/camera2/CameraCharacteristics$Key;
 
-    invoke-virtual {v3, v7}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
+    invoke-virtual {v0, v7}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
 
     move-result-object v7
 
     check-cast v7, [Landroid/util/Range;
 
-    invoke-static {}, Ljava/util/Collections;->emptyList()Ljava/util/List;
+    if-eqz v5, :cond_115
 
-    move-result-object v8
+    if-eqz v6, :cond_115
 
-    sget-object v9, Landroid/hardware/camera2/CameraCharacteristics;->REQUEST_AVAILABLE_CAPABILITIES:Landroid/hardware/camera2/CameraCharacteristics$Key;
+    if-eqz v7, :cond_115
 
-    invoke-virtual {v3, v9}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
+    array-length v8, v5
 
-    move-result-object v3
+    move v9, v10
 
-    check-cast v3, [I
+    :goto_6c
+    if-ge v9, v8, :cond_110
 
-    if-eqz v3, :cond_98
+    aget-object v10, v5, v9
 
-    array-length v9, v3
-
-    move-object/from16 v16, v0
-
-    const/4 v0, 0x0
-
-    :goto_7a
-    if-ge v0, v9, :cond_95
-
-    move/from16 v17, v0
-
-    aget v0, v3, v17
-
-    move-object/from16 v18, v1
-
-    const/16 v1, 0x9
-
-    if-ne v0, v1, :cond_90
-
-    invoke-virtual {v14}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getHighSpeedVideoSizes()[Landroid/util/Size;
-
-    move-result-object v0
-
-    invoke-static {v0}, Ljava/util/Arrays;->asList([Ljava/lang/Object;)Ljava/util/List;
-
-    move-result-object v8
-
-    move-object v9, v8
-
-    goto :goto_9d
-
-    :cond_90
-    add-int/lit8 v0, v17, 0x1
-
-    move-object/from16 v1, v18
-
-    goto :goto_7a
-
-    :cond_95
-    move-object/from16 v18, v1
-
-    goto :goto_9c
-
-    :cond_98
-    move-object/from16 v16, v0
-
-    move-object/from16 v18, v1
-
-    :goto_9c
-    move-object v9, v8
-
-    :goto_9d
-    array-length v0, v5
-
-    const/4 v1, 0x0
-
-    :goto_9f
-    if-ge v1, v0, :cond_278
-
-    move-object v3, v5
-
-    aget-object v5, v3, v1
-
-    invoke-virtual {v5}, Landroid/util/Size;->getWidth()I
-
-    move-result v8
-
-    move/from16 v17, v0
-
-    const/16 v0, 0xf00
-
-    move/from16 v19, v1
-
-    const/16 v1, 0x780
-
-    if-ne v8, v0, :cond_ba
-
-    invoke-virtual {v5}, Landroid/util/Size;->getHeight()I
-
-    move-result v0
-
-    const/16 v8, 0x870
-
-    if-eq v0, v8, :cond_e9
-
-    :cond_ba
-    invoke-virtual {v5}, Landroid/util/Size;->getWidth()I
-
-    move-result v0
-
-    if-ne v0, v1, :cond_c8
-
-    invoke-virtual {v5}, Landroid/util/Size;->getHeight()I
-
-    move-result v0
-
-    const/16 v8, 0x438
-
-    if-eq v0, v8, :cond_e9
-
-    :cond_c8
-    invoke-virtual {v5}, Landroid/util/Size;->getWidth()I
-
-    move-result v0
-
-    const/16 v8, 0x500
-
-    if-ne v0, v8, :cond_255
-
-    invoke-virtual {v5}, Landroid/util/Size;->getHeight()I
-
-    move-result v0
-
-    const/16 v8, 0x2d0
-
-    if-eq v0, v8, :cond_e9
-
-    move-object/from16 v22, v3
-
-    move v3, v4
-
-    move-object/from16 v23, v10
-
-    move-object/from16 v0, v16
-
-    move-object/from16 v1, v18
-
-    move-object/from16 v16, v6
-
-    move/from16 v18, v17
-
-    move-object/from16 v17, v7
-
-    goto/16 :goto_264
-
-    :cond_e9
-    nop
-
-    array-length v0, v6
-
-    const/4 v8, 0x0
-
-    const/4 v1, 0x0
-
-    :goto_ed
-    if-ge v1, v0, :cond_132
-
-    aget-object v21, v6, v1
-
-    move/from16 v22, v0
-
-    invoke-virtual/range {v21 .. v21}, Landroid/util/Size;->getWidth()I
-
-    move-result v0
-
-    move/from16 v23, v1
-
-    invoke-virtual {v5}, Landroid/util/Size;->getWidth()I
-
-    move-result v1
-
-    move-object/from16 v24, v2
-
-    const/16 v2, 0x780
-
-    invoke-static {v1, v2}, Ljava/lang/Math;->min(II)I
-
-    move-result v1
-
-    if-gt v0, v1, :cond_12b
-
-    invoke-virtual/range {v21 .. v21}, Landroid/util/Size;->getWidth()I
-
-    move-result v0
-
-    invoke-virtual {v5}, Landroid/util/Size;->getHeight()I
-
-    move-result v1
-
-    mul-int/2addr v0, v1
-
-    invoke-virtual {v5}, Landroid/util/Size;->getWidth()I
-
-    move-result v1
-
-    invoke-virtual/range {v21 .. v21}, Landroid/util/Size;->getHeight()I
-
-    move-result v20
-
-    mul-int v1, v1, v20
-
-    if-eq v0, v1, :cond_11d
-
-    goto :goto_12b
-
-    :cond_11d
-    if-eqz v8, :cond_129
-
-    invoke-virtual/range {v21 .. v21}, Landroid/util/Size;->getWidth()I
-
-    move-result v0
-
-    invoke-virtual {v8}, Landroid/util/Size;->getWidth()I
-
-    move-result v1
-
-    if-le v0, v1, :cond_12b
-
-    :cond_129
-    move-object/from16 v8, v21
-
-    :cond_12b
-    :goto_12b
-    add-int/lit8 v1, v23, 0x1
-
-    move/from16 v0, v22
-
-    move-object/from16 v2, v24
-
-    goto :goto_ed
-
-    :cond_132
-    move-object/from16 v24, v2
-
-    if-eqz v7, :cond_1f3
-
-    if-eqz v8, :cond_1f3
+    move-object/from16 v17, v1
 
     const-class v1, Landroid/media/MediaRecorder;
 
-    invoke-virtual {v14, v1, v5}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputMinFrameDuration(Ljava/lang/Class;Landroid/util/Size;)J
+    move-object/from16 v18, v11
 
-    move-result-wide v1
+    move/from16 v19, v12
 
-    const-class v0, Landroid/graphics/SurfaceTexture;
+    invoke-virtual {v15, v1, v10}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputMinFrameDuration(Ljava/lang/Class;Landroid/util/Size;)J
 
-    move-object/from16 v22, v3
+    move-result-wide v11
 
-    move/from16 v21, v4
+    array-length v1, v7
 
-    invoke-virtual {v14, v0, v8}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getOutputMinFrameDuration(Ljava/lang/Class;Landroid/util/Size;)J
-
-    move-result-wide v3
-
-    invoke-static {v1, v2, v3, v4}, Ljava/lang/Math;->max(JJ)J
-
-    move-result-wide v25
-
-    array-length v0, v7
-
-    const/4 v1, 0x0
-
-    :goto_14e
-    if-ge v1, v0, :cond_1e0
-
-    move-object v2, v7
-
-    aget-object v7, v2, v1
-
-    invoke-virtual {v7}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
-
-    move-result-object v3
-
-    check-cast v3, Ljava/lang/Integer;
-
-    invoke-virtual {v3}, Ljava/lang/Integer;->intValue()I
-
-    move-result v3
-
-    const/16 v4, 0x3c
-
-    if-gt v3, v4, :cond_1b2
-
-    const-wide/16 v27, 0x0
-
-    cmp-long v20, v25, v27
-
-    if-lez v20, :cond_18d
-
-    move-object/from16 v20, v5
-
-    int-to-long v4, v3
-
-    mul-long v4, v4, v25
-
-    const-wide/32 v27, 0x3c336080
-
-    cmp-long v3, v4, v27
-
-    if-lez v3, :cond_18f
-
-    move-object/from16 v23, v10
-
-    move-object/from16 v5, v20
-
-    move/from16 v3, v21
-
-    const/16 v10, 0x3c
-
-    move/from16 v20, v0
-
-    move/from16 v21, v1
-
-    move-object/from16 v0, v16
-
-    move-object/from16 v1, v18
-
-    move-object/from16 v16, v6
-
-    move-object v6, v8
-
-    move/from16 v18, v17
-
-    move-object/from16 v17, v2
-
-    move-object/from16 v2, v24
-
-    goto :goto_1c8
-
-    :cond_18d
-    move-object/from16 v20, v5
-
-    :cond_18f
-    invoke-virtual {v15}, Ljava/lang/Integer;->intValue()I
-
-    move-result v4
-
-    move-object v3, v6
-
-    move-object v6, v8
-
-    const/4 v8, 0x0
-
-    move-object/from16 v23, v10
-
-    move-object/from16 v5, v20
-
-    const/16 v10, 0x3c
-
-    move/from16 v20, v0
-
-    move-object/from16 v0, v16
-
-    move-object/from16 v16, v3
-
-    move/from16 v3, v21
-
-    move/from16 v21, v1
-
-    move-object/from16 v1, v18
-
-    move/from16 v18, v17
-
-    move-object/from16 v17, v2
-
-    move-object/from16 v2, v24
-
-    invoke-static/range {v0 .. v8}, Ldev/fotok/bridge/FoTokCameraActivity;->addMode(Ljava/util/List;[Landroid/media/MediaCodecInfo;Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;Z)V
-
-    goto :goto_1c8
-
-    :cond_1b2
-    move/from16 v20, v0
-
-    move-object/from16 v23, v10
-
-    move-object/from16 v0, v16
-
-    move/from16 v3, v21
-
-    move/from16 v21, v1
-
-    move v10, v4
-
-    move-object/from16 v16, v6
-
-    move-object v6, v8
-
-    move-object/from16 v1, v18
-
-    move/from16 v18, v17
-
-    move-object/from16 v17, v2
-
-    move-object/from16 v2, v24
-
-    :goto_1c8
-    add-int/lit8 v4, v21, 0x1
-
-    move-object/from16 v24, v2
-
-    move/from16 v21, v3
-
-    move-object v8, v6
-
-    move-object/from16 v6, v16
-
-    move-object/from16 v7, v17
-
-    move/from16 v17, v18
-
-    move-object/from16 v10, v23
-
-    move-object/from16 v16, v0
-
-    move-object/from16 v18, v1
-
-    move v1, v4
-
-    move/from16 v0, v20
-
-    goto/16 :goto_14e
-
-    :cond_1e0
-    move-object/from16 v23, v10
-
-    move-object/from16 v0, v16
-
-    move-object/from16 v1, v18
-
-    move/from16 v3, v21
-
-    move-object/from16 v2, v24
-
-    const/16 v10, 0x3c
-
-    move-object/from16 v16, v6
-
-    move/from16 v18, v17
-
-    move-object/from16 v17, v7
-
-    goto :goto_206
-
-    :cond_1f3
-    move-object/from16 v22, v3
-
-    move v3, v4
-
-    move-object/from16 v23, v10
-
-    move-object/from16 v0, v16
-
-    move-object/from16 v1, v18
-
-    move-object/from16 v2, v24
-
-    const/16 v10, 0x3c
-
-    move-object/from16 v16, v6
-
-    move/from16 v18, v17
-
-    move-object/from16 v17, v7
-
-    :goto_206
-    invoke-interface {v9, v5}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
-
-    move-result v4
-
-    if-eqz v4, :cond_264
-
-    invoke-static/range {v16 .. v16}, Ljava/util/Arrays;->asList([Ljava/lang/Object;)Ljava/util/List;
-
-    move-result-object v4
-
-    invoke-interface {v4, v5}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
-
-    move-result v4
-
-    if-eqz v4, :cond_264
-
-    invoke-virtual {v14, v5}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getHighSpeedVideoFpsRangesFor(Landroid/util/Size;)[Landroid/util/Range;
-
-    move-result-object v4
-
-    array-length v6, v4
-
-    const/4 v7, 0x0
-
-    :goto_21c
-    if-ge v7, v6, :cond_264
-
-    move v8, v7
-
-    aget-object v7, v4, v8
-
-    invoke-virtual {v7}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
-
-    move-result-object v20
-
-    check-cast v20, Ljava/lang/Integer;
-
-    move-object/from16 v21, v0
-
-    invoke-virtual/range {v20 .. v20}, Ljava/lang/Integer;->intValue()I
-
-    move-result v0
-
-    if-le v0, v10, :cond_246
-
-    move-object v0, v4
-
-    invoke-virtual {v15}, Ljava/lang/Integer;->intValue()I
-
-    move-result v4
-
-    move/from16 v20, v8
-
-    const/4 v8, 0x1
-
-    move/from16 v24, v6
-
-    move-object v6, v5
-
-    move/from16 v29, v20
-
-    move-object/from16 v20, v0
-
-    move-object/from16 v0, v21
-
-    move/from16 v21, v29
-
-    invoke-static/range {v0 .. v8}, Ldev/fotok/bridge/FoTokCameraActivity;->addMode(Ljava/util/List;[Landroid/media/MediaCodecInfo;Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;Z)V
-
-    goto :goto_24e
-
-    :cond_246
-    move-object/from16 v20, v4
-
-    move/from16 v24, v6
-
-    move-object/from16 v0, v21
-
-    move/from16 v21, v8
-
-    :goto_24e
-    add-int/lit8 v7, v21, 0x1
-
-    move-object/from16 v4, v20
-
-    move/from16 v6, v24
-
-    goto :goto_21c
-
-    :cond_255
-    move-object/from16 v22, v3
-
-    move v3, v4
-
-    move-object/from16 v23, v10
-
-    move-object/from16 v0, v16
-
-    move-object/from16 v1, v18
-
-    move-object/from16 v16, v6
-
-    move/from16 v18, v17
-
-    move-object/from16 v17, v7
-
-    :cond_264
-    :goto_264
-    add-int/lit8 v4, v19, 0x1
-
-    move-object/from16 v6, v16
-
-    move-object/from16 v7, v17
-
-    move-object/from16 v5, v22
-
-    move-object/from16 v10, v23
-
-    move-object/from16 v16, v0
-
-    move/from16 v0, v18
-
-    move-object/from16 v18, v1
-
-    move v1, v4
-
-    move v4, v3
-
-    goto/16 :goto_9f
-
-    :cond_278
-    move-object/from16 v23, v10
-
-    move-object/from16 v0, v16
-
-    move-object/from16 v1, v18
-
-    goto :goto_284
-
-    :cond_27f
-    move-object/from16 v23, v10
-
-    goto :goto_284
-
-    :cond_282
-    move-object/from16 v23, v10
-
-    :goto_284
-    add-int/lit8 v12, v12, 0x1
-
-    move-object/from16 v10, v23
+    move/from16 v20, v9
 
     const/4 v9, 0x0
 
+    :goto_80
+    if-ge v9, v1, :cond_fc
+
+    move/from16 v21, v8
+
+    aget-object v8, v7, v9
+
+    invoke-virtual {v8}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v22
+
+    check-cast v22, Ljava/lang/Integer;
+
+    move/from16 v23, v1
+
+    invoke-virtual/range {v22 .. v22}, Ljava/lang/Integer;->intValue()I
+
+    move-result v1
+
+    move-object/from16 v22, v2
+
+    const/16 v2, 0x18
+
+    if-lt v1, v2, :cond_dd
+
+    invoke-static {v11, v12, v1}, Ldev/fotok/bridge/FoTokCameraActivity;->supportsRate(JI)Z
+
+    move-result v2
+
+    if-nez v2, :cond_ad
+
+    move/from16 v24, v9
+
+    move-object/from16 v1, v17
+
+    move-object/from16 v2, v22
+
+    move-object/from16 v17, v6
+
+    move-object v6, v10
+
+    move/from16 v22, v20
+
+    move-object v10, v5
+
+    move-object/from16 v20, v7
+
+    goto :goto_eb
+
+    :cond_ad
+    invoke-static {v15, v6, v10, v1}, Ldev/fotok/bridge/FoTokCameraActivity;->selectPreview(Landroid/hardware/camera2/params/StreamConfigurationMap;[Landroid/util/Size;Landroid/util/Size;I)Landroid/util/Size;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_ce
+
+    move-object v2, v5
+
+    invoke-virtual/range {v16 .. v16}, Ljava/lang/Integer;->intValue()I
+
+    move-result v5
+
+    move/from16 v24, v9
+
+    const/4 v9, 0x0
+
+    move-object/from16 v25, v7
+
+    move-object v7, v1
+
+    move-object/from16 v1, v17
+
+    move-object/from16 v17, v6
+
+    move-object v6, v10
+
+    move-object v10, v2
+
+    move-object/from16 v2, v22
+
+    move/from16 v22, v20
+
+    move-object/from16 v20, v25
+
+    invoke-static/range {v1 .. v9}, Ldev/fotok/bridge/FoTokCameraActivity;->addMode(Ljava/util/List;[Landroid/media/MediaCodecInfo;Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;Z)V
+
+    goto :goto_eb
+
+    :cond_ce
+    move/from16 v24, v9
+
+    move-object/from16 v1, v17
+
+    move-object/from16 v2, v22
+
+    move-object/from16 v17, v6
+
+    move-object v6, v10
+
+    move/from16 v22, v20
+
+    move-object v10, v5
+
+    move-object/from16 v20, v7
+
+    goto :goto_eb
+
+    :cond_dd
+    move/from16 v24, v9
+
+    move-object/from16 v1, v17
+
+    move-object/from16 v2, v22
+
+    move-object/from16 v17, v6
+
+    move-object v6, v10
+
+    move/from16 v22, v20
+
+    move-object v10, v5
+
+    move-object/from16 v20, v7
+
+    :goto_eb
+    add-int/lit8 v9, v24, 0x1
+
+    move-object v5, v10
+
+    move-object/from16 v7, v20
+
+    move/from16 v8, v21
+
+    move/from16 v20, v22
+
+    move-object v10, v6
+
+    move-object/from16 v6, v17
+
+    move-object/from16 v17, v1
+
+    move/from16 v1, v23
+
+    goto :goto_80
+
+    :cond_fc
+    move-object v10, v5
+
+    move/from16 v21, v8
+
+    move-object/from16 v1, v17
+
+    move/from16 v22, v20
+
+    move-object/from16 v17, v6
+
+    move-object/from16 v20, v7
+
+    add-int/lit8 v9, v22, 0x1
+
+    move-object/from16 v11, v18
+
+    move/from16 v12, v19
+
+    const/4 v10, 0x0
+
+    goto/16 :goto_6c
+
+    :cond_110
+    move-object/from16 v18, v11
+
+    move/from16 v19, v12
+
+    goto :goto_119
+
+    :cond_115
+    move-object/from16 v18, v11
+
+    move/from16 v19, v12
+
+    :goto_119
+    sget-object v5, Landroid/hardware/camera2/CameraCharacteristics;->REQUEST_AVAILABLE_CAPABILITIES:Landroid/hardware/camera2/CameraCharacteristics$Key;
+
+    invoke-virtual {v0, v5}, Landroid/hardware/camera2/CameraCharacteristics;->get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, [I
+
+    if-eqz v0, :cond_197
+
+    array-length v5, v0
+
+    const/4 v6, 0x0
+
+    :goto_125
+    if-ge v6, v5, :cond_197
+
+    aget v7, v0, v6
+
+    const/16 v8, 0x9
+
+    if-ne v7, v8, :cond_16f
+
+    invoke-virtual {v15}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getHighSpeedVideoSizes()[Landroid/util/Size;
+
+    move-result-object v0
+
+    array-length v10, v0
+
+    const/4 v11, 0x0
+
+    :goto_133
+    if-ge v11, v10, :cond_16e
+
+    aget-object v6, v0, v11
+
+    invoke-virtual {v15, v6}, Landroid/hardware/camera2/params/StreamConfigurationMap;->getHighSpeedVideoFpsRangesFor(Landroid/util/Size;)[Landroid/util/Range;
+
+    move-result-object v12
+
+    array-length v5, v12
+
+    const/4 v7, 0x0
+
+    :goto_13d
+    if-ge v7, v5, :cond_169
+
+    aget-object v8, v12, v7
+
+    invoke-virtual {v8}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+
+    move-result-object v9
+
+    check-cast v9, Ljava/lang/Integer;
+
+    move-object/from16 v17, v0
+
+    invoke-virtual {v8}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+
+    move-result-object v0
+
+    invoke-virtual {v9, v0}, Ljava/lang/Integer;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_160
+
+    move v0, v5
+
+    invoke-virtual/range {v16 .. v16}, Ljava/lang/Integer;->intValue()I
+
+    move-result v5
+
+    const/4 v9, 0x1
+
+    move/from16 v20, v7
+
+    move-object v7, v6
+
+    invoke-static/range {v1 .. v9}, Ldev/fotok/bridge/FoTokCameraActivity;->addMode(Ljava/util/List;[Landroid/media/MediaCodecInfo;Ljava/lang/String;ZILandroid/util/Size;Landroid/util/Size;Landroid/util/Range;Z)V
+
+    goto :goto_163
+
+    :cond_160
+    move v0, v5
+
+    move/from16 v20, v7
+
+    :goto_163
+    add-int/lit8 v7, v20, 0x1
+
+    move v5, v0
+
+    move-object/from16 v0, v17
+
+    goto :goto_13d
+
+    :cond_169
+    move-object/from16 v17, v0
+
+    add-int/lit8 v11, v11, 0x1
+
+    goto :goto_133
+
+    :cond_16e
+    goto :goto_197
+
+    :cond_16f
+    add-int/lit8 v6, v6, 0x1
+
+    goto :goto_125
+
+    :cond_172
+    move-object/from16 v18, v11
+
+    move/from16 v19, v12
+
+    goto :goto_197
+
+    :catch_177
+    move-exception v0
+
+    goto :goto_17a
+
+    :catch_179
+    move-exception v0
+
+    :goto_17a
+    move-object/from16 v18, v11
+
+    move/from16 v19, v12
+
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v5, "Skipping unavailable camera "
+
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v4
+
+    invoke-virtual {v4, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v3
+
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v3
+
+    const-string v4, "FoTokCamera"
+
+    invoke-static {v4, v3, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    nop
+
+    :cond_197
+    :goto_197
+    add-int/lit8 v13, v13, 0x1
+
+    move-object/from16 v11, v18
+
+    move/from16 v12, v19
+
+    const/4 v10, 0x0
+
     goto/16 :goto_15
 
-    :cond_28b
-    invoke-static {v0}, Ljava/util/Collections;->sort(Ljava/util/List;)V
+    :cond_1a0
+    invoke-static {v1}, Ljava/util/Collections;->sort(Ljava/util/List;)V
 
-    return-object v0
+    return-object v1
+.end method
+
+.method static supportsRate(JI)Z
+    .registers 10
+
+    const-wide/16 v0, 0x0
+
+    cmp-long v0, p0, v0
+
+    const/4 v1, 0x1
+
+    const/4 v2, 0x0
+
+    if-nez v0, :cond_d
+
+    const/16 p0, 0x1e
+
+    if-gt p2, p0, :cond_17
+
+    goto :goto_16
+
+    :cond_d
+    const-wide/32 v3, 0x3c336080
+
+    int-to-long v5, p2
+
+    div-long/2addr v3, v5
+
+    cmp-long p0, p0, v3
+
+    if-gtz p0, :cond_17
+
+    :goto_16
+    goto :goto_18
+
+    :cond_17
+    move v1, v2
+
+    :goto_18
+    return v1
 .end method
 
 
+# virtual methods
 .method public onClick(Landroid/view/View;)V
-    .registers 4
+    .registers 5
 
     iget-boolean p1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->recording:Z
 
@@ -2339,34 +2844,50 @@
 
     invoke-virtual {v0, v1}, Landroid/widget/Spinner;->setEnabled(Z)V
 
-    :try_start_23
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    invoke-virtual {v0, v1}, Landroid/widget/CheckBox;->setEnabled(Z)V
+
+    iget v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->resultGeneration:I
+
+    const/4 v1, 0x1
+
+    add-int/2addr v0, v1
+
+    iput v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->resultGeneration:I
+
+    iget-object v0, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
+
+    const-string v2, "\u041f\u043e\u0434\u0433\u043e\u0442\u043e\u0432\u043a\u0430 \u0437\u0430\u043f\u0438\u0441\u0438\u2026"
+
+    invoke-virtual {v0, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :try_start_35
     invoke-direct {p0, p1}, Ldev/fotok/bridge/FoTokCameraActivity;->prepareRecorder(Ldev/fotok/bridge/FoTokCameraActivity$Mode;)V
 
-    const/4 v0, 0x1
+    invoke-direct {p0, p1, v1}, Ldev/fotok/bridge/FoTokCameraActivity;->configure(Ldev/fotok/bridge/FoTokCameraActivity$Mode;Z)V
+    :try_end_3b
+    .catch Ljava/io/IOException; {:try_start_35 .. :try_end_3b} :catch_3e
+    .catch Ljava/lang/RuntimeException; {:try_start_35 .. :try_end_3b} :catch_3c
 
-    invoke-direct {p0, p1, v0}, Ldev/fotok/bridge/FoTokCameraActivity;->configure(Ldev/fotok/bridge/FoTokCameraActivity$Mode;Z)V
-    :try_end_2a
-    .catch Ljava/io/IOException; {:try_start_23 .. :try_end_2a} :catch_2d
-    .catch Ljava/lang/RuntimeException; {:try_start_23 .. :try_end_2a} :catch_2b
+    goto :goto_46
 
-    goto :goto_35
-
-    :catch_2b
+    :catch_3c
     move-exception p1
 
-    goto :goto_2e
+    goto :goto_3f
 
-    :catch_2d
+    :catch_3e
     move-exception p1
 
-    :goto_2e
+    :goto_3f
     invoke-virtual {p1}, Ljava/lang/Exception;->toString()Ljava/lang/String;
 
     move-result-object p1
 
     invoke-direct {p0, p1}, Ldev/fotok/bridge/FoTokCameraActivity;->fail(Ljava/lang/String;)V
 
-    :goto_35
+    :goto_46
     return-void
 .end method
 
@@ -2439,7 +2960,7 @@
 
     new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
 
-    const/high16 v3, 0x3f800000
+    const/high16 v3, 0x3f800000    # 1.0f
 
     const/4 v4, 0x0
 
@@ -2454,6 +2975,26 @@
     iput-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
 
     iget-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->status:Landroid/widget/TextView;
+
+    invoke-virtual {p1, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    new-instance v1, Landroid/widget/CheckBox;
+
+    invoke-direct {v1, p0}, Landroid/widget/CheckBox;-><init>(Landroid/content/Context;)V
+
+    iput-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    iget-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    const-string v2, "\u0417\u0430\u043f\u0438\u0441\u044b\u0432\u0430\u0442\u044c \u0437\u0432\u0443\u043a"
+
+    invoke-virtual {v1, v2}, Landroid/widget/CheckBox;->setText(Ljava/lang/CharSequence;)V
+
+    iget-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
+
+    invoke-virtual {v1, v0}, Landroid/widget/CheckBox;->setChecked(Z)V
+
+    iget-object v1, p0, Ldev/fotok/bridge/FoTokCameraActivity;->sound:Landroid/widget/CheckBox;
 
     invoke-virtual {p1, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
@@ -2505,10 +3046,10 @@
 
     move v2, v4
 
-    :goto_98
+    :goto_b0
     const/4 v3, 0x2
 
-    if-ge v2, v3, :cond_a9
+    if-ge v2, v3, :cond_c1
 
     aget-object v3, v1, v2
 
@@ -2516,21 +3057,21 @@
 
     move-result v5
 
-    if-eqz v5, :cond_a6
+    if-eqz v5, :cond_be
 
     invoke-interface {p1, v3}, Ljava/util/List;->add(Ljava/lang/Object;)Z
 
-    :cond_a6
+    :cond_be
     add-int/lit8 v2, v2, 0x1
 
-    goto :goto_98
+    goto :goto_b0
 
-    :cond_a9
+    :cond_c1
     sget v1, Landroid/os/Build$VERSION;->SDK_INT:I
 
     const/16 v2, 0x1d
 
-    if-ge v1, v2, :cond_ba
+    if-ge v1, v2, :cond_d2
 
     const-string v1, "android.permission.WRITE_EXTERNAL_STORAGE"
 
@@ -2538,16 +3079,16 @@
 
     move-result v2
 
-    if-eqz v2, :cond_ba
+    if-eqz v2, :cond_d2
 
     invoke-interface {p1, v1}, Ljava/util/List;->add(Ljava/lang/Object;)Z
 
-    :cond_ba
+    :cond_d2
     invoke-interface {p1}, Ljava/util/List;->isEmpty()Z
 
     move-result v1
 
-    if-nez v1, :cond_cb
+    if-nez v1, :cond_e3
 
     new-array v1, v4, [Ljava/lang/String;
 
@@ -2559,7 +3100,7 @@
 
     invoke-virtual {p0, p1, v0}, Ldev/fotok/bridge/FoTokCameraActivity;->requestPermissions([Ljava/lang/String;I)V
 
-    :cond_cb
+    :cond_e3
     return-void
 .end method
 
@@ -2699,6 +3240,19 @@
 .method public onSurfaceTextureSizeChanged(Landroid/graphics/SurfaceTexture;II)V
     .registers 4
 
+    iget-object p2, p0, Ldev/fotok/bridge/FoTokCameraActivity;->selector:Landroid/widget/Spinner;
+
+    invoke-virtual {p2}, Landroid/widget/Spinner;->getSelectedItem()Ljava/lang/Object;
+
+    move-result-object p2
+
+    check-cast p2, Ldev/fotok/bridge/FoTokCameraActivity$Mode;
+
+    if-eqz p2, :cond_d
+
+    invoke-static {p1, p2}, Ldev/fotok/bridge/FoTokCameraActivity;->setPreviewBuffer(Landroid/graphics/SurfaceTexture;Ldev/fotok/bridge/FoTokCameraActivity$Mode;)V
+
+    :cond_d
     return-void
 .end method
 
